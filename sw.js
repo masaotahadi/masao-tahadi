@@ -1,5 +1,5 @@
-const CACHE = 'masao-v16';
-// v16 adds an in-round swap for the question or player.
+const CACHE = 'masao-v17';
+// v17 moves the swap button to the bottom of the round.
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
