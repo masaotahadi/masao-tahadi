@@ -133,6 +133,11 @@ input[type=number]{direction:ltr;text-align:center;font-size:22px;letter-spacing
 .pill-group button{flex:1;border:0;background:transparent;color:var(--muted);font-family:inherit;font-weight:800;
   font-size:12.5px;padding:9px 6px;border-radius:11px;cursor:pointer}
 .pill-group button.on{background:rgba(0,230,118,.16);color:#8CFFC2;box-shadow:0 0 0 1px rgba(0,230,118,.4) inset}
+.ptgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn.pt{padding:12px 8px;font-size:14.5px;line-height:1.2;min-height:52px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--c) 34%, #0B1220),#0B1220);
+  box-shadow:0 4px 0 color-mix(in srgb,var(--c) 60%, #000),0 0 0 1px color-mix(in srgb,var(--c) 55%, transparent) inset}
+.btn.pt:active{transform:translateY(2px);box-shadow:0 2px 0 color-mix(in srgb,var(--c) 60%, #000)}
 /* ---------- timer ---------- */
 .timer{position:relative;width:86px;height:86px;flex:none}
 .timer svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -310,6 +315,7 @@ const ICONS={
   dontmatch:'<rect x="2.5" y="7" width="9" height="13" rx="2"/><rect x="12.5" y="4" width="9" height="13" rx="2"/>',
   gear:'<path d="M3.5 7h9M17 7h3.5M3.5 12h3.5M12 12h8.5M3.5 17h8M16 17h4.5"/><circle cx="14.8" cy="7" r="2.2"/><circle cx="9.2" cy="12" r="2.2"/><circle cx="13.2" cy="17" r="2.2"/>',
   undo:'<path d="M9.5 14.5 4 9l5.5-5.5"/><path d="M4 9h10.5a6 6 0 0 1 0 12H9"/>',
+  back:'<path d="M15 4.5 7.5 12 15 19.5"/><path d="M7.5 12H21"/>',
   chart:'<path d="M4 20V11M10 20V4M16 20v-6M2.5 20.5h19"/>',
   x:'<path d="M6 6l12 12M18 6 6 18"/>',
   dice:'<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><circle cx="8.6" cy="8.6" r="1.25" fill="currentColor" stroke="none"/><circle cx="15.4" cy="8.6" r="1.25" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="8.6" cy="15.4" r="1.25" fill="currentColor" stroke="none"/><circle cx="15.4" cy="15.4" r="1.25" fill="currentColor" stroke="none"/>',
@@ -421,6 +427,20 @@ function newMatch(){
       queue:q, segIndex:0, used:{}, exhausted:{}, ledger:[], seg:null, finished:[] };
   startSegment(0);
 }
+function goBack(){
+  if(!S||S.status!=='playing'){ return; }
+  if(S.seg.phase==='play'){ S.seg.phase='intro'; tPause(); saveMatch(); render(); return; }
+  if(S.segIndex>0){ prevSegmentResult(); return; }
+  if(confirm('نرجع للإعداد ونقفل المباراة دي؟ النقط اللي اتسجلت هتضيع.')){ clearMatch(); S=null; UI.sheet=null; render(); }
+}
+function prevSegmentResult(){
+  if(S.segIndex<=0) return;
+  S.segIndex--;
+  const key=S.queue[S.segIndex];
+  const rec=(S.finished||[]).slice().reverse().find(f=>f.key===key);
+  S.seg={key, round:SEG[key].rounds, phase:'segResult', data:{item:{id:'back',name:'',q:''}}, result:rec?{teamId:rec.winner,tie:!!rec.tie,scores:rec.scores}:{teamId:null,tie:false,scores:null}};
+  tPause(); saveMatch(); render();
+}
 function startSegment(i){
   S.segIndex=i;
   const key=S.queue[i];
@@ -451,8 +471,9 @@ function pickDontMatch(){
   return it;
 }
 function enterRound(){
-  const key=S.seg.key, d=S.seg.data={};
-  const item=(key==='dontmatch')?pickDontMatch():pick(key);
+  const key=S.seg.key, prev=(S.seg.data&&S.seg.data.item&&!S.seg.data.item.noQ)?S.seg.data.item:null;
+  const d=S.seg.data={};
+  const item=prev||((key==='dontmatch')?pickDontMatch():pick(key));
   d.item=item;
   if(key==='password'){ d.revealed=false; d.actor=actorFor(S.teams[(S.seg.round-1)%S.teams.length]); }
   if(key==='who'||key==='transfers'){ d.shown=1; d.buzz=null; d.failed=[]; d.done=false; }
@@ -664,7 +685,8 @@ function topbar(){
     '<button class="icon-btn" data-act="menu" aria-label="الإعدادات">'+ico('gear',20)+'</button>'+
     '<div class="tb-mid"><div class="tb-seg" style="color:'+cfg.acc+'">'+ico(S.seg.key,18)+'<span>'+cfg.name+'</span></div>'+
       '<div class="tb-round">جولة '+S.seg.round+' من '+cfg.rounds+' · فقرة '+(S.segIndex+1)+'/'+S.queue.length+'</div></div>'+
-    (hidden?'<button class="icon-btn" data-act="peek" aria-label="النتيجة">'+ico('chart',19)+'</button>':'<button class="icon-btn" data-act="undo" aria-label="تراجع">'+ico('undo',19)+'</button>')+
+    '<button class="icon-btn" data-act="undo" aria-label="تراجع عن آخر نقطة">'+ico('undo',19)+'</button>'+
+    '<button class="icon-btn" data-act="back" aria-label="رجوع">'+ico('back',19)+'</button>'+
   '</div>'+scoreboardHTML();
 }
 function scoreboardHTML(){
@@ -785,7 +807,8 @@ function viewSegIntro(){
     '<div class="card tight">'+S.teams.map(t=>'<div class="seg-done"><div class="ic" style="--c:'+t.color+';color:'+t.color+'">●</div>'+
       '<div style="flex:1">'+esc(t.name)+'</div><div class="tiny muted">'+t.players.length+' لاعيبة</div></div>').join('')+'</div>'+
     '<div class="spacer"></div>'+
-    '<button class="btn" data-act="start-seg" style="background:linear-gradient(160deg,'+cfg.acc+',color-mix(in srgb,'+cfg.acc+' 55%, #000))">يلا بينا</button>';
+    '<button class="btn" data-act="start-seg" style="background:linear-gradient(160deg,'+cfg.acc+',color-mix(in srgb,'+cfg.acc+' 55%, #000))">يلا بينا</button>'+
+    '<button class="btn ghost sm" data-act="quit-match">اقفل المباراة وابدأ من الأول</button>';
 }
 
 /* ------------------------------- play ----------------------------------- */
@@ -816,9 +839,15 @@ function playPassword(){
       '</div>'+
       (it.pos?'<div class="tiny muted">مركزه: '+esc(it.pos)+'</div>':'')+
     '</div>'+
-    '<div class="row" style="align-items:center">'+timerHTML()+
-      '<button class="btn" data-act="pw-ok">صح</button></div>'+
-    '<button class="btn ghost sm" data-act="pw-no">عدّيها</button>'+
+    '<div class="row" style="align-items:center;gap:12px">'+
+      '<button class="btn" data-act="'+(d.started?'pw-pause':'pw-start')+'" style="flex:1">'+
+        (d.started?(T.running?'وقّف الوقت':'كمّل الوقت'):'ابدأ الوقت')+'</button>'+
+      timerHTML()+
+    '</div>'+
+    '<div class="tiny muted" style="text-align:center;margin-top:2px">مين اللي عرف اللاعب؟</div>'+
+    '<div class="ptgrid">'+S.teams.map(t=>
+      '<button class="btn pt" data-act="pw-point" data-t="'+t.id+'" style="--c:'+t.color+'">'+esc(t.name)+'</button>').join('')+'</div>'+
+    '<button class="btn ghost sm" data-act="pw-no">محدش عرف</button>'+
   '</div>';
 }
 function playWho(){
@@ -1017,7 +1046,7 @@ function mountTimer(){
   if(T.key!==stamp){
     T.key=stamp;
     const left=DEMO?Math.min(22,secs):secs;
-    tReset(secs,timeUp,{autoStart:!DEMO&&secs>0,left:left});
+    tReset(secs,timeUp,{autoStart:!DEMO&&secs>0&&key!=='password',left:left});
   } else tPaint();
 }
 function timeUp(){
@@ -1109,6 +1138,10 @@ document.addEventListener('click',function(e){
     case 'new-match':
       if(S&&S.status==='playing'&&!confirm('نقفل المباراة دي ونبدأ من الأول؟')) break;
       clearMatch(); S=null; UI.sheet=null; render(); break;
+    case 'back': goBack(); break;
+    case 'quit-match':
+      if(confirm('نقفل المباراة دي ونرجع للإعداد من الأول؟ النقط اللي اتسجلت هتضيع.')){ clearMatch(); S=null; UI.sheet=null; render(); }
+      break;
     case 'start-seg': enterRound(); break;
     case 'next-seg': nextSegment(); break;
 
@@ -1137,10 +1170,12 @@ document.addEventListener('click',function(e){
     case 'toggle-sound': ST.sound=!ST.sound; saveSettings(); render(); break;
 
     /* password */
-    case 'pw-ok': {
-      const t=S.teams[(S.seg.round-1)%S.teams.length];
+    case 'pw-start': d.started=true; saveMatch(); tStart(); render(); break;
+    case 'pw-pause': if(T.running) tPause(); else tStart(); render(); break;
+    case 'pw-point': {
+      const t=team(el.dataset.t);
       winPoint(t.id,'باسورد');
-      flash('جولة لـ '+t.name,d.item.name,t.color,1100,nextRound); break;
+      flash('نقطة لـ '+t.name,d.item.name,t.color,1100,nextRound); break;
     }
     case 'pw-no': tPause(); flash('عدّيناها',d.item.name,'#98A5C4',900,nextRound); break;
 
