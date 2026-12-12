@@ -785,7 +785,7 @@ function viewSegIntro(){
     '<div class="card tight">'+S.teams.map(t=>'<div class="seg-done"><div class="ic" style="--c:'+t.color+';color:'+t.color+'">●</div>'+
       '<div style="flex:1">'+esc(t.name)+'</div><div class="tiny muted">'+t.players.length+' لاعيبة</div></div>').join('')+'</div>'+
     '<div class="spacer"></div>'+
-    '<button class="btn" data-act="start-seg" style="background:linear-gradient(160deg,'+cfg.acc+',color-mix(in srgb,'+cfg.acc+' 55%, #000))>يلا بينا</button>';
+    '<button class="btn" data-act="start-seg" style="background:linear-gradient(160deg,'+cfg.acc+',color-mix(in srgb,'+cfg.acc+' 55%, #000))">يلا بينا</button>';
 }
 
 /* ------------------------------- play ----------------------------------- */
@@ -976,7 +976,7 @@ function viewSegResult(){
       '<h1 class="end-win" style="color:'+cfg.acc+';font-size:clamp(28px,8.6vw,38px);margin-top:8px">'+ico(key,30)+'<span>'+cfg.name+'</span></h1></div>'+
     '<div class="win-banner"><div class="t">'+(w.teamId?'كسب الفقرة':(w.tie?'تعادل':'محدش كسب'))+'</div>'+
       '<div class="w" style="color:'+(w.teamId?team(w.teamId).color:'#fff')+'">'+(w.teamId?esc(team(w.teamId).name):(w.tie?'تعادل':'—'))+'</div>'+
-      (w.teamId?'<div class="s">+1 فقرة للمجموع</div>':'<div class="s">محدش خد الفقرة</div>')+
+      (w.teamId?'<div class="s">'+(ST.tally==='rounds'?'+1 فقرة للمجموع':'الفقرة اتحسبت، والمجموع بالنقط')+'</div>':'<div class="s">محدش خد الفقرة</div>')+
     '</div>'+
     '<div class="card">'+S.teams.map(x=>'<div class="seg-done">'+
       '<div class="ic" style="--c:'+x.color+';color:'+x.color+'">●</div>'+
