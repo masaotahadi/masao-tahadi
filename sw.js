@@ -1,4 +1,5 @@
-const CACHE = 'masao-v7';
+const CACHE = 'masao-v10';
+// v10 includes direct ordering and standalone segment play.
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

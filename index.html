@@ -69,14 +69,14 @@ h1,h2,h3,p{margin:0}
 /* ---------- scoreboard ---------- */
 .scores{display:flex;gap:8px}
 .scores.compact .sc{padding:6px 10px}
-.scores.compact .sc-name{font-size:11px}
+.scores.compact .sc-name{font-size:12px}
 .scores.compact .sc-num{font-size:17px}
 .scores.hidden{display:none}
 .sc{flex:1;display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:16px;
   background:rgba(255,255,255,.045);border:1px solid var(--line);min-width:0;position:relative;overflow:hidden}
 .sc::after{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:3px;background:var(--c)}
 .sc-lead{box-shadow:0 0 0 1.5px var(--c) inset, 0 0 22px rgba(0,230,118,.12)}
-.sc-name{font-size:12px;font-weight:700;color:#DDE5F8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.sc-name{font-size:13px;font-weight:900;color:#FFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
 .sc-num{font-size:22px;font-weight:900;color:var(--c);line-height:1}
 /* ---------- cards ---------- */
 .card{background:linear-gradient(165deg,var(--card),var(--card2));border:1px solid var(--line);
@@ -134,7 +134,7 @@ input[type=number]{direction:ltr;text-align:center;font-size:22px;letter-spacing
   font-size:12.5px;padding:9px 6px;border-radius:11px;cursor:pointer}
 .pill-group button.on{background:rgba(0,230,118,.16);color:#8CFFC2;box-shadow:0 0 0 1px rgba(0,230,118,.4) inset}
 .ptgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.btn.pt{padding:12px 8px;font-size:14.5px;line-height:1.2;min-height:52px;
+.btn.pt{color:#FFF;padding:12px 8px;font-size:15.5px;line-height:1.2;min-height:52px;
   background:linear-gradient(160deg,color-mix(in srgb,var(--c) 34%, #0B1220),#0B1220);
   box-shadow:0 4px 0 color-mix(in srgb,var(--c) 60%, #000),0 0 0 1px color-mix(in srgb,var(--c) 55%, transparent) inset}
 .btn.pt:active{transform:translateY(2px);box-shadow:0 2px 0 color-mix(in srgb,var(--c) 60%, #000)}
@@ -252,6 +252,22 @@ table.board td.n{text-align:center;font-variant-numeric:tabular-nums}
 .confetti i{position:absolute;top:-16px;width:9px;height:14px;border-radius:2px;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110dvh) rotate(720deg);opacity:.9}}
 .still *{animation:none!important;transition:none!important}
+.team-label,.lad-box .lab.team-label,.ans-row .pl.team-label{color:#FFF;font-weight:900}
+.judge-answer{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.judge-answer strong{font-size:clamp(20px,6vw,27px);font-weight:900;color:var(--ink)}
+.career{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:7px}
+.career li{display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.05);font-size:14px;font-weight:700}
+.career b{color:var(--acc);font-size:12px;font-weight:900}
+.bank-last{padding:7px 10px;border-radius:12px;border:1px solid rgba(255,212,0,.45);background:rgba(255,212,0,.13);color:#FFE879;font-size:13px;font-weight:900}
+.dm-examples{max-height:136px;overflow:auto;align-content:flex-start}
+.dm-examples .chip{white-space:normal}
+.dm-scores{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dm-scores .card{min-width:0}
+.seg-ctl .jump{width:auto;padding:0 8px;font-family:inherit;font-size:11px;font-weight:900;white-space:nowrap}
+.solo-picker{display:grid;gap:8px}
+.solo-picker select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:#162136;color:var(--ink);font:700 15px Cairo,sans-serif;padding:0 12px}
+.dm-scores .stepper{margin-top:6px;justify-content:space-between}
+.dm-scores .stepper button:disabled{opacity:.35}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#00E676">
@@ -291,18 +307,18 @@ const BANK = {"meta":{"version":"2026.12.12","generatedAt":"2026-12-12","locale"
 const SEG = {
   password:{key:'password',name:'باسورد',rounds:5,defTimer:30,defPoints:1,acc:'#00E676',
     short:'واحد يوصّف والتاني يحل',rules:'لاعب من الفريق بيوصّف لاعب لزميله بالكلام بس. ممنوع: الاسم، النادي، البلد، رقم القميص. كل لاعب يعرفوه = نقطة.'},
-  who:{key:'who',name:'مين اللاعب',rounds:5,defTimer:30,defPoints:1,acc:'#22D3EE',
+  who:{key:'who',name:'مين اللاعب',rounds:5,defTimer:0,untimed:true,defPoints:1,acc:'#22D3EE',
     short:'تلميح ورا التاني',rules:'التلميحات بتنزل واحدة ورا التانية. الفريقين بيتسابقوا، اللي يدوس الأول يجاوب. صح = نقطة.'},
-  transfers:{key:'transfers',name:'انتقالات',rounds:5,defTimer:30,defPoints:1,acc:'#FFD400',
-    short:'مشوار اللاعب نادي نادي',rules:'مشوار اللاعب بيظهر نادي ورا نادي. اللي يجيب اسمه الأول ياخد النقطة.'},
+  transfers:{key:'transfers',name:'انتقالات',rounds:5,defTimer:0,untimed:true,defPoints:1,acc:'#FFD400',
+    short:'المشوار كله قدامك',rules:'الحكم بيقرا مشوار اللاعب كله بالترتيب. دوس على أول فريق قال الاسم، وسجّل صح أو غلط.'},
   habd:{key:'habd',name:'اهبد صح',rounds:5,defTimer:30,defPoints:1,acc:'#FF7A00',
     short:'رقم والأقرب يكسب',rules:'سؤال إجابته رقم. كل فريق يكتب رقمه، والأقرب للصح ياخد النقطة.'},
   bank:{key:'bank',name:'بنك',rounds:5,defTimer:120,defPoints:3,acc:'#A78BFA',
-    short:'ضاعف وبعدين بنك',rules:'5 جولات × دقيقتين. كل إجابة صح بتضاعف المبلغ: 1، 2، 4، 8… «بنك» بتحوّل المبلغ للحساب، والغلط قبل البنك بيصفّره. الفقرة للي بنك فلوس أكتر.'},
+    short:'ضاعف وبعدين بنك',rules:'في كل جولة، كل فريق له دقيقتين و3 أسئلة. الصح بيضاعف المبلغ: 1، 2، 4، 8… والغلط بيصفّر اللي لسه ما اتبنكش، بس نفس الفريق بيكمّل. قول «بنك» عشان تحفظ المبلغ قبل ما دورك يخلص.'},
   acting:{key:'acting',name:'تمثيل',rounds:5,defTimer:60,defPoints:1,acc:'#FF2E63',
     short:'تمثيل من غير كلام',rules:'لاعب بيمثّل لاعب كورة من غير كلام، 60 ثانية. فريقه عرفه = نقطة. فشل وعرفه الخصم = النقطة للخصم.'},
-  dontmatch:{key:'dontmatch',name:'دونت ماتش',rounds:5,defTimer:60,defPoints:3,acc:'#F472B6',
-    short:'محدش يكتب زي التاني',rules:'سؤال إجاباته قليلة. كل لاعب يكتب إجابته على الموبايل لوحده. اللي يتفقوا على نفس الإجابة = صفر، واللي يجيب حاجة محدش كتبها = نقطة. الفقرة للي معاها نقط أكتر.'}
+  dontmatch:{key:'dontmatch',name:'دونت ماتش',rounds:5,defTimer:0,untimed:true,defPoints:3,acc:'#F472B6',
+    short:'إجابتك تبقى لوحدها',rules:'كل لاعب يقول إجابته برّه التطبيق. الحكم يحسب نقط الجولة براحتُه ويسجّل مجموع كل فريق هنا.'}
 };
 
 const ICONS={
@@ -342,7 +358,7 @@ function defaults(){
   return {
     teamCount:2, playersPerTeam:2, teamNames:['ولاد الحتة','عيال السطوح','العتاولة','الترابيزة','قهوة النص','كشري باللحمة'],
     order:SEG_ORDER.slice(), enabled:{password:true,who:true,transfers:true,habd:true,bank:true,acting:true,dontmatch:true},
-    segCount:7, timers, tally:'points', scoreboard:'always',
+    segCount:7, soloSeg:'password', soloCount:1, timers, tally:'points', scoreboard:'always',
     difficulty:'mixed', steal:true, sound:true
   };
 }
@@ -419,12 +435,13 @@ function buildTeams(n,players,names){
 }
 function team(id){ return S.teams.find(t=>t.id===id)||{id:'?',name:'—',color:'#888',players:[]}; }
 
-function newMatch(){
-  const q=ST.order.filter(k=>ST.enabled[k]).slice(0,clamp(ST.segCount,1,7));
+function newMatch(solo=false){
+  const key=SEG_ORDER.includes(ST.soloSeg)?ST.soloSeg:'password';
+  const q=solo?Array(clamp(Math.trunc(Number(ST.soloCount))||1,1,3)).fill(key):ST.order.filter(k=>ST.enabled[k]).slice(0,clamp(ST.segCount,1,7));
   if(!q.length) q.push('password');
   S={ id:uid(), createdAt:Date.now(), status:'playing',
       teams:buildTeams(ST.teamCount,ST.playersPerTeam,ST.teamNames),
-      queue:q, segIndex:0, used:{}, exhausted:{}, ledger:[], seg:null, finished:[] };
+      queue:q, solo, segIndex:0, used:{}, exhausted:{}, ledger:[], seg:null, finished:[] };
   startSegment(0);
 }
 function goBack(){
@@ -435,9 +452,10 @@ function goBack(){
 }
 function prevSegmentResult(){
   if(S.segIndex<=0) return;
+  if(!S.returnTo) S.returnTo={index:S.segIndex,seg:S.seg};
   S.segIndex--;
   const key=S.queue[S.segIndex];
-  const rec=(S.finished||[]).slice().reverse().find(f=>f.key===key);
+  const rec=S.finished[S.segIndex];
   S.seg={key, round:SEG[key].rounds, phase:'segResult', data:{item:{id:'back',name:'',q:''}}, result:rec?{teamId:rec.winner,tie:!!rec.tie,scores:rec.scores}:{teamId:null,tie:false,scores:null}};
   tPause(); saveMatch(); render();
 }
@@ -457,7 +475,7 @@ function pickDontMatch(){
   const writers=dmWriters(), need=writers+2;
   const fits=i=>((i.width!=null?i.width:(i.pool||[]).length)>=need);
   let pool=bankItems('dontmatch').filter(i=>fits(i)&&(S.used.dontmatch||[]).indexOf(i.id)<0);
-  if(!pool.length){
+  if(!pool.length&&!S.solo){
     S.used.dontmatch=[];
     pool=bankItems('dontmatch').filter(fits);
   }
@@ -473,16 +491,19 @@ function pickDontMatch(){
 function enterRound(){
   const key=S.seg.key;
   const reuse=(S.seg.resume&&S.seg.data&&S.seg.data.item&&!S.seg.data.item.noQ)?S.seg.data.item:null;
+  const resumeBank=key==='bank'&&S.seg.resume&&S.seg.data?.blocks===true;
+  const resumeDm=key==='dontmatch'&&S.seg.resume&&S.seg.data?.dmScores;
   S.seg.resume=false;
+  if(resumeBank||resumeDm){ S.seg.phase='play'; saveMatch(); render(); return; }
   const d=S.seg.data={};
   const item=reuse||((key==='dontmatch')?pickDontMatch():pick(key));
   d.item=item;
   if(key==='password'){ d.revealed=false; d.actor=actorFor(S.teams[(S.seg.round-1)%S.teams.length]); }
   if(key==='who'||key==='transfers'){ d.shown=1; d.buzz=null; d.failed=[]; d.done=false; }
   if(key==='habd'){ d.vals={}; d.revealed=false; }
-  if(key==='bank'){ d.ladder={}; d.banked={}; S.teams.forEach(t=>{d.ladder[t.id]=0;d.banked[t.id]=0;}); d.turn=0; d.qn=1; }
+  if(key==='bank') initBankBlock(d);
   if(key==='acting'){ d.revealed=false; d.outcome=null; d.team=S.teams[(S.seg.round-1)%S.teams.length].id; d.actor=actorFor(team(d.team)); }
-  if(key==='dontmatch'){ d.phase='write'; d.idx=0; d.answers=[]; d.results=null; d.locked=false; }
+  if(key==='dontmatch') d.dmScores={};
   S.seg.phase='play';
   saveMatch(); render();
 }
@@ -495,13 +516,21 @@ function finishSegment(){
   const key=S.seg.key;
   const w=segWinner();
   if(w.teamId){ addEntry(w.teamId, 0, 'segment', 'كسب '+SEG[key].name); }
-  S.finished.push({key, winner:w.teamId, tie:!!w.tie, scores:segScores()});
+  S.finished[S.segIndex]={key, winner:w.teamId, tie:!!w.tie, scores:segScores()};
   S.seg.phase='segResult'; S.seg.result=w;
   tReset(0); T.key=null; saveMatch(); render();
 }
 function nextSegment(){
   if(S.segIndex+1>=S.queue.length){ endMatch(); return; }
-  startSegment(S.segIndex+1);
+  const i=S.segIndex+1;
+  if(S.returnTo){
+    if(i===S.returnTo.index){ S.segIndex=i; S.seg=S.returnTo.seg; delete S.returnTo; T.key=null; saveMatch(); render(); return; }
+    if(i<S.returnTo.index){
+      S.segIndex=i; const f=S.finished[i], key=S.queue[i];
+      S.seg={key,round:SEG[key].rounds,phase:'segResult',data:{},result:{teamId:f?.winner||null,tie:!!f?.tie}}; saveMatch(); render(); return;
+    }
+  }
+  startSegment(i);
 }
 function endMatch(){
   S.status='ended'; tReset(0); T.key=null; saveMatch(); render();
@@ -509,7 +538,7 @@ function endMatch(){
 
 /* ----------------------------- scoring ---------------------------------- */
 function addEntry(teamId,points,kind,label){
-  S.ledger.push({id:uid(),teamId,points:Math.round((points||0)*100)/100,kind,label:label||'',seg:S.seg.key,round:S.seg.round,ts:Date.now()});
+  S.ledger.push({id:uid(),teamId,points:Math.round((points||0)*100)/100,kind,label:label||'',seg:S.seg.key,segIndex:S.segIndex,round:S.seg.round,ts:Date.now()});
   saveMatch();
 }
 function scorePoint(teamId,pts,label){ if(pts) addEntry(teamId,pts,'score',label); }
@@ -520,7 +549,6 @@ function winRound(teamId,label){
   vibrate(25);
 }
 function winPoint(teamId,label){ scorePoint(teamId,1,label); winRound(teamId,label); }
-function dmPoint(teamId){ scorePoint(teamId,1,'إجابة متفردة'); }
 function fmt(n){ return (Math.round(n*100)/100).toString(); }
 function totals(){
   const t={}; S.teams.forEach(x=>t[x.id]=0);
@@ -535,7 +563,7 @@ function segScores(){
   const pts={}, rnd={};
   S.teams.forEach(t=>{pts[t.id]=0;rnd[t.id]=0;});
   S.ledger.forEach(e=>{
-    if(!S.seg||e.seg!==S.seg.key) return;
+    if(!S.seg||(e.segIndex!=null?e.segIndex!==S.segIndex:e.seg!==S.seg.key)) return;
     if(e.kind==='score'&&pts[e.teamId]!=null) pts[e.teamId]+=e.points;
     if(e.kind==='roundwin'&&rnd[e.teamId]!=null) rnd[e.teamId]+=1;
   });
@@ -579,14 +607,13 @@ function pick(segKey){
 }
 
 /* ------------------------------ timer ----------------------------------- */
-const T={total:0,left:0,running:false,raf:0,last:0,onEnd:null,key:null};
+const T={total:0,left:0,running:false,started:false,raf:0,last:0,onEnd:null,key:null};
 const RING=2*Math.PI*44;
 function tReset(secs,onEnd,opts){
   const o=opts||{};
   cancelAnimationFrame(T.raf);
-  T.total=Math.max(0,secs||0); T.left=o.left!=null?o.left:T.total; T.onEnd=onEnd||null; T.running=false;
+  T.total=Math.max(0,secs||0); T.left=o.left!=null?o.left:T.total; T.onEnd=onEnd||null; T.running=false; T.started=false;
   tPaint();
-  if(o.autoStart) tStart();
 }
 function tPaint(){
   const el=document.querySelector('[data-timer]'); if(!el) return;
@@ -599,8 +626,8 @@ function tPaint(){
   el.classList.toggle('off', T.total===0);
 }
 function tStart(){
-  if(!T.total||T.running) return;
-  T.running=true; T.last=performance.now();
+  if(!T.total||T.left<=0||T.running) return;
+  T.started=true; T.running=true; T.last=performance.now();
   cancelAnimationFrame(T.raf);
   T.raf=requestAnimationFrame(tLoop);
 }
@@ -676,9 +703,20 @@ function render(){
   if(UI.focus){ const el=document.getElementById(UI.focus); if(el){ el.focus(); } UI.focus=null; }
 }
 function timerHTML(){
-  return '<div class="timer" data-timer data-act="t-toggle" title="دوس توقّف أو تشغّل المؤقت">'+
+  return '<div class="timer" data-timer role="timer">'+
     '<svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="44"/><circle class="ring-fg" cx="50" cy="50" r="44"/></svg>'+
     '<div class="timer-num">0</div></div>';
+}
+function timerStamp(){
+  return S.seg.key+':'+S.segIndex+':'+S.seg.round+(S.seg.key==='bank'?':'+S.seg.data.turn:'');
+}
+function timerControls(){
+  const cfg=SEG[S.seg.key];
+  if(cfg.untimed||!ST.timers[S.seg.key]) return '';
+  const current=T.key===timerStamp();
+  const ended=current&&T.started&&T.left<=0;
+  const label=ended?'الوقت خلص':current&&T.running?'وقّف الوقت':current&&T.started?'كمّل الوقت':'ابدأ الوقت';
+  return '<div class="row" style="align-items:center;gap:12px"><button class="btn" data-act="t-toggle" '+(ended?'disabled':'')+'>'+label+'</button>'+timerHTML()+'</div>';
 }
 function topbar(){
   const cfg=SEG[S.seg.key];
@@ -704,22 +742,33 @@ function scoreboardHTML(){
 function viewSetup(){
   return '<div class="hero"><div class="tag">لعبة كورة للتجمعات</div><h1>مسائو <span>تحدي</span></h1>'+
     '<p style="font-size:15px;line-height:1.75">7 فقرات، فريقين، وواحد ماسك الموبايل وبيحكم.<br>يلا نشوف مين فيكم فاهم كورة.</p></div>'+
-    settingsFormHTML()+
+    soloPicker()+settingsFormHTML()+
     '<div class="spacer"></div>'+
     '<button class="btn" data-act="start-match">يلا نبدأ</button>';
+}
+function soloPicker(){
+  return '<div class="sec-title">العب فقرة لوحدها</div><div class="card solo-picker">'+
+    '<label class="team-label" for="solo-seg">اختار الفقرة</label><select id="solo-seg" data-set="solo-seg">'+
+    SEG_ORDER.map(k=>'<option value="'+k+'" '+(k===ST.soloSeg?'selected':'')+'>'+SEG[k].name+'</option>').join('')+
+    '</select><label class="team-label" for="solo-count">تلعبها كام مرة؟</label><select id="solo-count" data-set="solo-count">'+
+    ['مرة واحدة','مرتين','3 مرات'].map((n,i)=>'<option value="'+(i+1)+'" '+(Number(ST.soloCount)===i+1?'selected':'')+'>'+n+'</option>').join('')+
+    '</select><div class="tiny muted">كل مرة 5 جولات. المباراة العادية لسه تحت.</div>'+
+    '<button class="btn sm" data-act="start-solo">العب الفقرة</button></div>';
 }
 function segRow(k){
   const cfg=SEG[k], on=ST.enabled[k];
   const idx=ST.order.indexOf(k);
-  return '<div class="seg-row '+(on?'':'off')+'" style="--c:'+cfg.acc+'">'+
+  return '<div id="order-'+k+'" class="seg-row '+(on?'':'off')+'" style="--c:'+cfg.acc+'">'+
     '<div class="seg-ic" style="color:'+cfg.acc+'">'+ico(k,20)+'</div>'+
     '<div class="seg-nm"><b>'+cfg.name+'</b><i>'+cfg.short+'</i></div>'+
     '<button class="switch '+(on?'on':'')+'" data-act="seg-toggle" data-k="'+k+'" aria-label="تفعيل"></button>'+
     '<div class="seg-ctl">'+
-      '<div class="mini"><span>ث</span><input type="number" inputmode="numeric" value="'+ST.timers[k]+'" data-set="timer" data-k="'+k+'"></div>'+
+      (cfg.untimed?'':'<div class="mini"><span>ث</span><input type="number" inputmode="numeric" value="'+ST.timers[k]+'" data-set="timer" data-k="'+k+'"></div>')+
       '<div class="spacer"></div>'+
+      '<button class="arrow jump" data-act="seg-jump" data-k="'+k+'" data-dir="-1" '+(idx<=0?'disabled':'')+'>أول ↑</button>'+
       '<button class="arrow" data-act="seg-move" data-k="'+k+'" data-dir="-1" '+(idx<=0?'disabled':'')+'>▲</button>'+
       '<button class="arrow" data-act="seg-move" data-k="'+k+'" data-dir="1" '+(idx>=ST.order.length-1?'disabled':'')+'>▼</button>'+
+      '<button class="arrow jump" data-act="seg-jump" data-k="'+k+'" data-dir="1" '+(idx>=ST.order.length-1?'disabled':'')+'>آخر ↓</button>'+
     '</div></div>';
 }
 function settingsFormHTML(){
@@ -731,7 +780,7 @@ function settingsFormHTML(){
   '<div class="card">'+
     '<div class="field"><div><label>عدد الفرق</label><div class="hint">من 2 لـ 6</div></div>'+
       '<div class="stepper"><button data-act="step" data-f="teamCount" data-d="-1">−</button><div class="val num">'+ST.teamCount+'</div><button data-act="step" data-f="teamCount" data-d="1">+</button></div></div>'+
-    '<div class="field"><div><label>كام لاعب في كل فريق</label><div class="hint">بيغيّر أدوار دونت ماتش، ومين هيوصّف في باسورد ومين يمثّل</div></div>'+
+    '<div class="field"><div><label>كام لاعب في كل فريق</label><div class="hint">بيحدد الأسئلة المناسبة في دونت ماتش، ومين هيوصّف في باسورد ومين يمثّل</div></div>'+
       '<div class="stepper"><button data-act="step" data-f="playersPerTeam" data-d="-1">−</button><div class="val num">'+ST.playersPerTeam+'</div><button data-act="step" data-f="playersPerTeam" data-d="1">+</button></div></div>'+
     '<div class="field" style="display:block">'+
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">'+
@@ -803,11 +852,11 @@ function viewSegIntro(){
   return '<div class="hero" style="padding-top:6px">'+
       '<div class="tiny muted">فقرة '+(S.segIndex+1)+' من '+S.queue.length+'</div>'+
       '<h1 class="end-win" style="color:'+cfg.acc+';font-size:clamp(32px,10vw,44px);margin-top:8px">'+ico(S.seg.key,34)+'<span>'+cfg.name+'</span></h1>'+
-      '<p>'+cfg.rounds+' جولات · مؤقت '+ST.timers[S.seg.key]+' ثانية</p>'+
+      '<p>'+cfg.rounds+' جولات'+(!cfg.untimed&&ST.timers[S.seg.key]?' · مؤقت '+ST.timers[S.seg.key]+' ثانية':'')+'</p>'+
     '</div>'+
     '<div class="card"><div class="q sm" style="font-size:16px;line-height:1.7">'+esc(cfg.rules)+'</div></div>'+
     '<div class="card tight">'+S.teams.map(t=>'<div class="seg-done"><div class="ic" style="--c:'+t.color+';color:'+t.color+'">●</div>'+
-      '<div style="flex:1">'+esc(t.name)+'</div><div class="tiny muted">'+t.players.length+' لاعيبة</div></div>').join('')+'</div>'+
+      '<div class="team-label" style="flex:1">'+esc(t.name)+'</div><div class="tiny muted">'+t.players.length+' لاعيبة</div></div>').join('')+'</div>'+
     '<div class="spacer"></div>'+
     '<button class="btn" data-act="start-seg" style="background:linear-gradient(160deg,'+cfg.acc+',color-mix(in srgb,'+cfg.acc+' 55%, #000))">يلا بينا</button>'+
     '<button class="btn ghost sm" data-act="quit-match">اقفل المباراة وابدأ من الأول</button>';
@@ -831,7 +880,7 @@ function playPassword(){
   const active=S.teams[(S.seg.round-1)%S.teams.length];
   return '<div class="play">'+topbar()+
     '<div class="card qcard" style="--acc:'+cfg.acc+'">'+
-      '<div class="kicker">'+esc(active.name)+' · '+esc(d.actor||'')+' · اللي هيوصّف</div>'+
+      '<div class="kicker"><span class="team-label">'+esc(active.name)+'</span> · '+esc(d.actor||'')+' · اللي هيوصّف</div>'+
       '<div class="q big">'+esc(it.name)+'</div>'+
       '<div class="chips">'+
         '<span class="chip bad">✕ الاسم</span>'+
@@ -841,11 +890,7 @@ function playPassword(){
       '</div>'+
       (it.pos?'<div class="tiny muted">مركزه: '+esc(it.pos)+'</div>':'')+
     '</div>'+
-    '<div class="row" style="align-items:center;gap:12px">'+
-      '<button class="btn" data-act="'+(d.started?'pw-pause':'pw-start')+'" style="flex:1">'+
-        (d.started?(T.running?'وقّف الوقت':'كمّل الوقت'):'ابدأ الوقت')+'</button>'+
-      timerHTML()+
-    '</div>'+
+    timerControls()+
     '<div class="tiny muted" style="text-align:center;margin-top:2px">مين اللي عرف اللاعب؟</div>'+
     '<div class="ptgrid">'+S.teams.map(t=>
       '<button class="btn pt" data-act="pw-point" data-t="'+t.id+'" style="--c:'+t.color+'">'+esc(t.name)+'</button>').join('')+'</div>'+
@@ -857,13 +902,14 @@ function playWho(){
   const clues=(it.clues||[]);
   return '<div class="play">'+topbar()+
     '<div class="card qcard" style="--acc:'+cfg.acc+'">'+
+      '<div class="judge-answer"><span class="tiny muted">الإجابة للحكم</span> <strong>'+esc(it.answer)+'</strong></div>'+
       '<div class="kicker">تلميح '+d.shown+' من '+clues.length+'</div>'+
       '<div style="display:flex;flex-direction:column;gap:8px">'+
         clues.slice(0,d.shown).map((c,i)=>'<div class="clue"><span class="n">'+(i+1)+'</span><span>'+esc(c)+'</span></div>').join('')+
       '</div></div>'+
     '<div class="team-tap">'+S.teams.map(t=>'<button data-act="buzz" data-team="'+t.id+'" style="--c:'+t.color+
       '" class="'+(d.buzz===t.id?'sel':'')+'" '+(d.failed.indexOf(t.id)>=0?'disabled':'')+'>'+esc(t.name)+'</button>').join('')+'</div>'+
-    '<div class="row" style="align-items:center">'+timerHTML()+
+    '<div class="row">'+
       '<button class="btn ghost" data-act="clue-next" '+(d.shown>=clues.length?'disabled':'')+'>تلميح تاني</button></div>'+
     '<div class="row">'+
       '<button class="btn" data-act="ans-ok" '+(d.buzz?'':'disabled')+'>صح</button>'+
@@ -875,13 +921,12 @@ function playTransfers(){
   const path=(it.path||[]);
   return '<div class="play">'+topbar()+
     '<div class="card qcard" style="--acc:'+cfg.acc+'">'+
-      '<div class="kicker">محطة '+d.shown+' من '+path.length+'</div>'+
-      '<div class="path">'+path.slice(0,d.shown).map(c=>'<div class="stop"><span>'+esc(c)+'</span></div>').join('')+'</div>'+
+      '<div class="judge-answer"><span class="tiny muted">الإجابة للحكم</span> <strong>'+esc(it.answer)+'</strong></div>'+
+      '<div class="kicker">مشوار اللاعب بالترتيب</div>'+
+      '<ol class="career">'+path.map((c,i)=>'<li><b aria-hidden="true">'+(i+1)+'</b><span>'+esc(c)+'</span></li>').join('')+'</ol>'+
     '</div>'+
     '<div class="team-tap">'+S.teams.map(t=>'<button data-act="buzz" data-team="'+t.id+'" style="--c:'+t.color+
       '" class="'+(d.buzz===t.id?'sel':'')+'" '+(d.failed.indexOf(t.id)>=0?'disabled':'')+'>'+esc(t.name)+'</button>').join('')+'</div>'+
-    '<div class="row" style="align-items:center">'+timerHTML()+
-      '<button class="btn ghost" data-act="clue-next" '+(d.shown>=path.length?'disabled':'')+'>المحطة اللي بعدها</button></div>'+
     '<div class="row">'+
       '<button class="btn" data-act="ans-ok" '+(d.buzz?'':'disabled')+'>صح</button>'+
       '<button class="btn danger" data-act="ans-no" '+(d.buzz?'':'disabled')+'>غلط</button>'+
@@ -894,108 +939,82 @@ function playHabd(){
       '<div class="kicker">أقرب رقم يكسب</div>'+
       '<div class="q">'+esc(it.q)+'</div>'+
       (d.revealed?'<div class="answer gold">'+fmt(it.answer)+' '+esc(it.unit||'')+'</div>'
-        :'<div class="tiny muted">اكتب رقم كل فريق وبعدين اكشف</div>')+
+        :'<div class="tiny muted">اكتب الرقم اللي كل فريق قاله، والتطبيق هيحسب النقطة للأقرب.</div>')+
     '</div>'+
     '<div class="row">'+S.teams.map(t=>'<div class="card tight" style="--c:'+t.color+'">'+
-      '<div class="tiny" style="color:'+t.color+';font-weight:900">'+esc(t.name)+'</div>'+
-      '<input type="number" inputmode="numeric" data-num="'+t.id+'" value="'+(d.vals[t.id]!=null?d.vals[t.id]:'')+'" placeholder="—" '+(d.revealed?'disabled':'')+'>'+
+      '<label class="tiny team-label" for="guess-'+t.id+'">'+esc(t.name)+'</label>'+
+      '<input id="guess-'+t.id+'" type="number" step="any" inputmode="decimal" data-num="'+t.id+'" value="'+esc(d.vals[t.id]??'')+'" placeholder="—" '+(d.revealed?'disabled':'')+'>'+
+      (d.revealed&&d.winner===t.id?'<span class="chip good">الأقرب · +1</span>':'')+
       '</div>').join('')+'</div>'+
-    '<div class="row" style="align-items:center">'+timerHTML()+
-      (d.revealed?'<button class="btn" data-act="num-next">اللي بعده</button>'
-                 :'<button class="btn gold" data-act="num-reveal">اكشف</button>')+'</div>'+
+    (d.revealed?'<button class="btn" data-act="num-next">اللي بعده</button>'
+               :timerControls()+'<button class="btn gold" data-act="num-reveal">احسب النقطة</button>')+
   '</div>';
+}
+const BANK_BLOCK_QUESTIONS=3;
+function initBankBlock(d){
+  d.blocks=true; d.turn=0; d.qn=1; d.blockDone=false; d.blockBanked=0;
+  d.ladder={}; d.banked={};
 }
 function playBank(){
   const d=S.seg.data, it=d.item, cfg=SEG.bank;
-  const t=S.teams[d.turn%S.teams.length];
+  const t=S.teams[d.turn], last=d.qn===BANK_BLOCK_QUESTIONS;
+  const teamTotal=(d.banked[t.id]||0)+d.blockBanked;
   return '<div class="play">'+topbar()+
     '<div class="ladder">'+S.teams.map(x=>'<div class="lad-box '+(x.id===t.id?'run':'')+'" style="--c:'+x.color+'">'+
-      '<div class="lab">'+esc(x.name)+'</div>'+
+      '<div class="lab team-label">'+esc(x.name)+'</div>'+
       '<div class="v num" style="color:'+x.color+'">'+(d.ladder[x.id]||0)+'</div>'+
-      '<div class="lab">في البنك <span class="num">'+(d.banked[x.id]||0)+'</span></div></div>').join('')+'</div>'+
-    '<div class="turnbar" style="--c:'+t.color+'"><span class="dot"></span>الدور على '+esc(t.name)+' · سؤال '+d.qn+'</div>'+
-    '<div class="card qcard" style="--acc:'+cfg.acc+'"><div class="q">'+esc(it.q)+'</div></div>'+
+      '<div class="lab">في البنك <span class="num">'+(x.id===t.id?teamTotal:(d.banked[x.id]||0))+'</span></div></div>').join('')+'</div>'+
+    '<div class="turnbar" style="--c:'+t.color+'"><span class="dot"></span>الدور على '+esc(t.name)+' · سؤال '+d.qn+' من '+BANK_BLOCK_QUESTIONS+'</div>'+
+    '<div class="card qcard" style="--acc:'+cfg.acc+'">'+
+      (d.blockDone?'<div class="q">خلصت أسئلة '+esc(t.name)+'</div><div class="tiny muted">قول «بنك» عشان تحفظ اللي لسه معاك، وبعدها اقفل الدور.</div>':
+        (last?'<div class="bank-last">آخر سؤال! بعد الإجابة، افتكر تقول «بنك».</div>':'')+
+        '<div class="q">'+esc(it.q)+'</div><div class="judge-answer"><span class="tiny muted">الإجابة للحكم</span> <strong>'+esc(it.a)+'</strong></div>')+'</div>'+
     '<div class="row">'+
-      '<button class="btn" data-act="bk-ok">صح ×2</button>'+
+      (d.blockDone?'':'<button class="btn" data-act="bk-ok">صح</button>')+
       '<button class="btn gold" data-act="bk-bank" '+(d.ladder[t.id]?'':'disabled')+'>بنك</button>'+
-      '<button class="btn danger" data-act="bk-no">غلط</button>'+
+      (d.blockDone?'':'<button class="btn danger" data-act="bk-no">غلط</button>')+
     '</div>'+
-    '<div class="row" style="align-items:center">'+timerHTML()+
-      '<button class="btn ghost sm" data-act="bk-end">الجولة خلصت</button></div>'+
+    (d.blockDone?'<button class="btn ghost sm" data-act="bk-end">اقفل الدور</button>':timerControls())+
   '</div>';
 }
 function playActing(){
   const d=S.seg.data, it=d.item, cfg=SEG.acting, t=team(d.team);
   return '<div class="play">'+topbar()+
     '<div class="card qcard" style="--acc:'+cfg.acc+'">'+
-      '<div class="kicker">'+esc(t.name)+' · '+esc(d.actor||'')+' · الممثل</div>'+
+      '<div class="kicker"><span class="team-label">'+esc(t.name)+'</span> · '+esc(d.actor||'')+' · الممثل</div>'+
       '<div class="q big">'+esc(it.name)+'</div>'+
       (it.hint?'<div class="tiny muted">مساعدة للممثل بس: '+esc(it.hint)+'</div>':'')+
     '</div>'+
-    '<div class="row" style="align-items:center">'+timerHTML()+
-      '<div class="tiny muted">من غير كلام ومن غير أسماء أندية</div></div>'+
-    '<div class="row">'+
-      '<button class="btn" data-act="act-ok">فريقي عرفها</button>'+
-    '</div>'+
-    (S.teams.length===2
-      ? '<button class="btn gold" data-act="act-opp">الخصم عرفها</button>'
-      : '<div class="team-tap">'+S.teams.filter(x=>x.id!==d.team).map(x=>'<button data-act="act-opp" data-team="'+x.id+'" style="--c:'+x.color+'">'+esc(x.name)+'</button>').join('')+'</div>')+
+    timerControls()+'<div class="tiny muted">من غير كلام ومن غير أسماء أندية</div>'+
+    '<div class="tiny muted" style="text-align:center">مين اللي عرف اللاعب؟</div>'+
+    '<div class="ptgrid">'+S.teams.map(x=>
+      '<button class="btn pt" data-act="act-point" data-team="'+x.id+'" style="--c:'+x.color+'">'+esc(x.name)+'</button>').join('')+'</div>'+
     '<button class="btn ghost sm" data-act="act-none">ولا حد عرفها</button>'+
   '</div>';
-}
-function playerOrder(){
-  const out=[];
-  const n=Math.max.apply(null,S.teams.map(t=>t.players.length));
-  for(let i=0;i<n;i++) S.teams.forEach(t=>{ if(t.players[i]) out.push({teamId:t.id,pi:i,label:t.name+' · '+t.players[i]}); });
-  return out;
 }
 function playDontMatch(){
   const d=S.seg.data, it=d.item, cfg=SEG.dontmatch;
   if(it.noQ){
     return '<div class="play">'+topbar()+
       '<div class="card qcard" style="--acc:'+cfg.acc+'">'+
-        '<div class="kicker">دونت ماتش · جولة '+S.seg.round+'</div>'+
         '<div class="q">مفيش سؤال مناسب للعدد ده من اللاعيبة</div>'+
-        '<div class="tiny muted">السؤال محتاج إجابات محتملة أكتر من اللي بيكتبوا ('+dmWriters()+' لاعب)، وإلا الناس هتكتب نفس الإجابة غصب عنها. قلّل اللاعبين من الإعدادات أو عدّي الجولة.</div>'+
-      '</div>'+
-      '<div class="spacer"></div>'+
-      '<button class="btn" data-act="dm-next">عدّي الجولة</button>'+
-    '</div>';
+        '<div class="tiny muted">بنختار سؤال فيه إجابات تكفي كل اللاعيبة. قلّل العدد من الإعدادات أو عدّي الجولة.</div>'+
+      '</div><button class="btn" data-act="dm-next">عدّي الجولة</button></div>';
   }
-  if(d.phase==='write'){
-    const order=playerOrder(), cur=order[d.idx]||order[0], t=team(cur.teamId);
-    return '<div class="play">'+topbar()+
-      '<div class="card qcard" style="--acc:'+cfg.acc+';flex:0 0 auto">'+
-        '<div class="kicker">جولة '+S.seg.round+' · إجابة '+(d.idx+1)+' من '+order.length+'</div>'+
-        '<div class="q">'+esc(it.q)+'</div></div>'+
-      '<div class="card handoff">'+
-        '<div class="tiny muted">عدّي الموبايل لـ</div>'+
-        '<div class="who" style="color:'+t.color+'">'+esc(cur.label)+'</div>'+
-        '<input type="text" id="dm-in" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="اكتب إجابتك">'+
-        '<button class="btn" data-act="dm-done">خلصت، خبّيها</button>'+
-        '<div class="tiny muted">لو حد كتب زيها = صفر · لو لوحدك = نقطة</div>'+
-      '</div>'+
-      '<div class="row" style="align-items:center">'+timerHTML()+
-        '<button class="btn ghost sm" data-act="dm-skip">عدّي اللاعب</button></div>'+
-    '</div>';
-  }
-  const res=d.results||[];
-  const counts={};
-  res.forEach(r=>{ if(r.unique) counts[r.teamId]=(counts[r.teamId]||0)+1; });
   return '<div class="play">'+topbar()+
-    '<div class="card tight" style="--acc:'+cfg.acc+'">'+
-      '<div class="tiny muted" style="margin-bottom:8px">'+esc(it.q)+'</div>'+
-      res.map(r=>'<div class="ans-row" style="--c:'+team(r.teamId).color+'">'+
-        '<div class="pl" style="color:'+team(r.teamId).color+'">'+esc(r.label)+'</div>'+
-        '<div class="tx">'+esc(r.text||'—')+'</div>'+
-        '<div class="badge '+(r.unique?'one':'zero')+'">'+(r.unique?'+1':'مكرر')+'</div></div>').join('')+
-    '</div>'+
-    '<div class="row">'+S.teams.map(t=>'<div class="card tight" style="text-align:center;--c:'+t.color+'">'+
-      '<div class="tiny muted">'+esc(t.name)+'</div>'+
-      '<div class="num" style="font-size:26px;font-weight:900;color:'+t.color+'">'+(counts[t.id]||0)+'</div></div>').join('')+'</div>'+
-    '<div class="spacer"></div>'+
-    '<button class="btn" data-act="dm-next">الجولة اللي بعدها</button>'+
-  '</div>';
+    '<div class="card qcard" style="--acc:'+cfg.acc+'">'+
+      '<div class="q">'+esc(it.q)+'</div>'+
+      '<div class="tiny muted">إجابات ممكنة للحكم</div>'+
+      '<div class="chips dm-examples">'+(it.pool||[]).map(x=>'<span class="chip">'+esc(x)+'</span>').join('')+'</div></div>'+
+    (d.dmRecorded?'': '<div class="tiny muted">زوّد نقط كل فريق حسب اللي جابه في الجولة.</div>'+
+      '<div class="dm-scores">'+S.teams.map(t=>'<div class="card tight" style="border-inline-start:3px solid '+t.color+'">'+
+        '<div class="tiny team-label">'+esc(t.name)+'</div>'+
+        '<div class="stepper" role="group" aria-label="نقط '+esc(t.name)+'">'+
+          '<button data-act="dm-step" data-team="'+t.id+'" data-d="-1" aria-label="قلّل نقطة" '+(!dmScore(d,t)?'disabled':'')+'>−</button>'+
+          '<div class="val num" data-dm-total="'+t.id+'" aria-live="polite">'+dmScore(d,t)+'</div>'+
+          '<button data-act="dm-step" data-team="'+t.id+'" data-d="1" aria-label="زوّد نقطة" '+(dmScore(d,t)>=t.players.length?'disabled':'')+'>+</button></div>'+
+      '</div>').join('')+'</div>')+
+    (d.dmRecorded?'<button class="btn" data-act="dm-next">الجولة اللي بعدها</button>':'<button class="btn" data-act="dm-save">سجّل النقط وكمّل</button>')+'</div>';
 }
 
 /* --------------------------- segment result ----------------------------- */
@@ -1006,12 +1025,12 @@ function viewSegResult(){
       '<div class="tiny muted">خلصت الفقرة · الحساب '+(ST.tally==='rounds'?'بعدد الجولات':'بالنقط')+'</div>'+
       '<h1 class="end-win" style="color:'+cfg.acc+';font-size:clamp(28px,8.6vw,38px);margin-top:8px">'+ico(key,30)+'<span>'+cfg.name+'</span></h1></div>'+
     '<div class="win-banner"><div class="t">'+(w.teamId?'كسب الفقرة':(w.tie?'تعادل':'محدش كسب'))+'</div>'+
-      '<div class="w" style="color:'+(w.teamId?team(w.teamId).color:'#fff')+'">'+(w.teamId?esc(team(w.teamId).name):(w.tie?'تعادل':'—'))+'</div>'+
+      '<div class="w team-label">'+(w.teamId?esc(team(w.teamId).name):(w.tie?'تعادل':'—'))+'</div>'+
       (w.teamId?'<div class="s">'+(ST.tally==='rounds'?'+1 فقرة للمجموع':'الفقرة اتحسبت، والمجموع بالنقط')+'</div>':'<div class="s">محدش خد الفقرة</div>')+
     '</div>'+
     '<div class="card">'+S.teams.map(x=>'<div class="seg-done">'+
       '<div class="ic" style="--c:'+x.color+';color:'+x.color+'">●</div>'+
-      '<div style="flex:1">'+esc(x.name)+'</div>'+
+      '<div class="team-label" style="flex:1">'+esc(x.name)+'</div>'+
       '<div class="num" style="font-weight:900">'+fmt(t[x.id]||0)+'</div></div>').join('')+'</div>'+
     '<div class="spacer"></div>'+
     '<button class="btn" data-act="next-seg">'+(S.segIndex+1<S.queue.length?'الفقرة اللي بعدها':'شوف النتيجة النهائية')+'</button>'+
@@ -1023,17 +1042,18 @@ function viewEnd(){
   const t=totals(), max=Math.max.apply(null,S.teams.map(x=>t[x.id]||0));
   const wins=S.teams.filter(x=>(t[x.id]||0)===max&&max>0);
   const tie=wins.length!==1;
-  const rows=S.queue.map(k=>{
-    const f=(S.finished||[]).find(x=>x.key===k);
+  const rows=S.queue.map((k,i)=>{
+    const f=S.finished[i];
+    const name=SEG[k].name+(S.solo&&S.queue.length>1?' · مرة '+(i+1):'');
     return '<div class="seg-done"><div class="ic" style="--c:'+SEG[k].acc+';color:'+SEG[k].acc+'">'+ico(k,15)+'</div>'+
-      '<div style="flex:1">'+SEG[k].name+'</div><div class="tiny muted">'+(f&&f.winner?esc(team(f.winner).name):'تعادل')+'</div></div>';
+      '<div style="flex:1">'+name+'</div><div class="tiny '+(f&&f.winner?'team-label':'muted')+'">'+(f&&f.winner?esc(team(f.winner).name):'تعادل')+'</div></div>';
   }).join('');
   return '<div class="hero" style="padding-top:10px"><div class="tiny muted">خلصت المباراة</div>'+
-      '<h1 class="end-win" style="font-size:clamp(28px,8.6vw,40px);margin-top:8px">'+(tie?'<span>اتعادلتو!</span>':ico('trophy',34)+'<span>'+esc(wins[0]?wins[0].name:'')+'</span>')+'</h1>'+
+      '<h1 class="end-win" style="font-size:clamp(28px,8.6vw,40px);margin-top:8px">'+(tie?'<span>اتعادلتو!</span>':ico('trophy',34)+'<span class="team-label">'+esc(wins[0]?wins[0].name:'')+'</span>')+'</h1>'+
       '<p>'+(tie?'محدش كسب، المجاميع زي بعض':'الفايز في مسائو تحدي')+'</p></div>'+
     '<div class="card">'+S.teams.map(x=>'<div class="seg-done">'+
       '<div class="ic" style="--c:'+x.color+';color:'+x.color+'">●</div>'+
-      '<div style="flex:1">'+esc(x.name)+'</div>'+
+      '<div class="team-label" style="flex:1">'+esc(x.name)+'</div>'+
       '<div class="num" style="font-weight:900;font-size:20px;color:'+x.color+'">'+fmt(t[x.id]||0)+'</div></div>').join('')+'</div>'+
     '<div class="card tight"><div class="sec-title" style="margin:0 0 6px">الفقرات</div>'+rows+'</div>'+
     '<div class="spacer"></div>'+
@@ -1043,23 +1063,21 @@ function viewEnd(){
 
 /* ============================== LOGIC ==================================== */
 function mountTimer(){
-  const key=S.seg.key, secs=ST.timers[key]||0;
-  const stamp=key+':'+S.segIndex+':'+S.seg.round;
+  const key=S.seg.key, secs=SEG[key].untimed?0:(ST.timers[key]||0);
+  const stamp=timerStamp();
   if(T.key!==stamp){
     T.key=stamp;
     const left=DEMO?Math.min(22,secs):secs;
-    tReset(secs,timeUp,{autoStart:!DEMO&&secs>0&&key!=='password',left:left});
+    tReset(secs,timeUp,{left:left});
   } else tPaint();
 }
 function timeUp(){
   if(!S||S.status!=='playing'||!S.seg||S.seg.phase!=='play') return;
   const key=S.seg.key, d=S.seg.data;
   if(key==='password') flash('الوقت خلص',d.item.name,'#FF2E63',1200,nextRound);
-  else if(key==='who'||key==='transfers') flash('الوقت خلص',d.item.answer,'#FF2E63',1400,nextRound);
-  else if(key==='habd') revealHabd();
-  else if(key==='bank') endBankRound();
-  else if(key==='acting') toast('الوقت خلص، سجّل النتيجة','#FFD400');
-  else if(key==='dontmatch') finishDm();
+  else if(key==='habd'){ toast('الوقت خلص، اكتب الأرقام اللي اتقالت واحسب النقطة','#FFD400'); render(); }
+  else if(key==='bank') finishBankBlock();
+  else if(key==='acting'){ toast('الوقت خلص، سجّل النتيجة','#FFD400'); render(); }
 }
 function revealHabd(){
   const d=S.seg.data, it=d.item;
@@ -1068,58 +1086,61 @@ function revealHabd(){
   const ans=Number(it.answer), dist={};
   let best=Infinity;
   S.teams.forEach(t=>{
-    const v=parseFloat(d.vals[t.id]);
-    dist[t.id]=isFinite(v)?Math.abs(v-ans):Infinity;
+    const guess=String(d.vals[t.id]??'').trim(), v=guess===''?NaN:Number(guess);
+    dist[t.id]=Number.isFinite(v)?Math.abs(v-ans):Infinity;
     if(isFinite(v)&&dist[t.id]<best) best=dist[t.id];
   });
   d.revealed=true; d.dist=dist;
+  d.winner=null;
   if(isFinite(best)){
     const winners=S.teams.filter(t=>dist[t.id]===best);
     const line='الإجابة '+fmt(ans)+(it.unit?' '+it.unit:'');
-    if(winners.length===1){ winPoint(winners[0].id,'أقرب رقم'); flash(line,'جولة لـ '+winners[0].name,SEG.habd.acc,1700,()=>{}); }
+    if(winners.length===1){ d.winner=winners[0].id; winPoint(winners[0].id,'أقرب رقم'); flash(line,'جولة لـ '+winners[0].name,SEG.habd.acc,1700,()=>{}); }
     else flash(line,'تعادل، محدش خد الجولة',SEG.habd.acc,1700,()=>{});
   } else {
     flash('الإجابة '+fmt(ans),'محدش كتب رقم','#98A5C4',1400);
   }
   saveMatch(); render();
 }
-function endBankRound(){
-  const d=S.seg.data;
-  tPause();
-  let best=-1, wins=[];
-  S.teams.forEach(t=>{ const v=d.banked[t.id]||0; if(v>best){best=v;wins=[t.id];} else if(v===best) wins.push(t.id); });
-  if(best>0&&wins.length===1){ addEntry(wins[0],0,'roundwin','جولة بنك'); flash('جولة '+S.seg.round+' لـ',team(wins[0]).name,team(wins[0]).color,1300,nextRound); }
-  else flash('جولة '+S.seg.round,'مفيش فلوس في البنك أو تعادل','#98A5C4',1200,nextRound);
-  saveMatch();
-}
-function norm(s){
-  return String(s||'').trim().toLowerCase()
-    .replace(/[\u064B-\u0652\u0670\u0640]/g,'')
-    .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ة/g,'ه')
-    .replace(/^ال/,'').replace(/[^\p{L}\p{N} ]/gu,'').replace(/\s+/g,' ').trim();
-}
-function canon(text,pool){
-  const n=norm(text);
-  if(!n) return {key:'',label:''};
-  for(const p of pool){ if(norm(p)===n) return {key:norm(p),label:p}; }
-  for(const p of pool){ const pn=norm(p); if(pn.length>2&&n.length>2&&(pn.indexOf(n)>=0||n.indexOf(pn)>=0)) return {key:pn,label:p}; }
-  return {key:n,label:String(text).trim()};
-}
-function finishDm(){
-  const d=S.seg.data, it=d.item, pool=it.pool||[];
-  if(d.phase==='reveal') return;
-  tPause();
-  const groups={};
-  d.answers.forEach(a=>{ const c=canon(a.text,pool); a.key=c.key; a.canon=c.label; (groups[c.key]=groups[c.key]||[]).push(a); });
-  d.results=d.answers.map(a=>Object.assign({},a,{unique:!!a.key&&groups[a.key].length===1}));
-  const counts={};
-  d.results.forEach(r=>{ if(r.unique){ counts[r.teamId]=(counts[r.teamId]||0)+1; dmPoint(r.teamId); } });
-  let best=-1, wins=[];
-  S.teams.forEach(t=>{ const v=counts[t.id]||0; if(v>best){best=v;wins=[t.id];} else if(v===best) wins.push(t.id); });
-  d.roundWinner=(best>0&&wins.length===1)?wins[0]:null;
-  if(d.roundWinner) addEntry(d.roundWinner,0,'roundwin','جولة دونت ماتش');
-  d.phase='reveal';
+function bankAnswer(correct){
+  const d=S.seg.data, t=S.teams[d.turn];
+  if(d.blockDone) return;
+  d.ladder[t.id]=correct?(d.ladder[t.id]?d.ladder[t.id]*2:1):0;
+  if(d.qn>=BANK_BLOCK_QUESTIONS){ d.blockDone=true; tPause(); }
+  else { d.qn++; d.item=pick('bank'); }
+  if(ST.sound) beep(correct?780:280,.08,.05);
   saveMatch(); render();
+}
+function finishBankBlock(){
+  const d=S.seg.data;
+  if(d.closing) return;
+  tPause(); d.closing=true;
+  const t=S.teams[d.turn];
+  d.banked[t.id]=(d.banked[t.id]||0)+d.blockBanked;
+  d.ladder[t.id]=0;
+  scorePoint(t.id,d.blockBanked,'بنك');
+  if(d.turn+1<S.teams.length){
+    d.turn++; d.qn=1; d.blockDone=false; d.blockBanked=0; d.closing=false;
+    d.item=pick('bank'); saveMatch(); render(); return;
+  }
+  const best=Math.max(0,...S.teams.map(t=>d.banked[t.id]||0));
+  const winners=S.teams.filter(t=>d.banked[t.id]===best);
+  const winner=best>0&&winners.length===1?winners[0]:null;
+  if(winner) addEntry(winner.id,0,'roundwin','جولة بنك');
+  nextRound();
+  flash('الجولة خلصت',winner?'جولة لـ '+winner.name:'تعادل، محدش خد الجولة',winner?winner.color:'#98A5C4',1250);
+}
+function dmScore(d,t){ return clamp(Math.trunc(Number((d.dmScores||{})[t.id]))||0,0,t.players.length); }
+function submitDmScores(){
+  const d=S.seg.data;
+  if(d.dmRecorded||d.item.noQ) return;
+  const scores=S.teams.map(t=>[t.id,dmScore(d,t)]);
+  d.dmRecorded=true;
+  scores.forEach(([id,n])=>scorePoint(id,n,'دونت ماتش'));
+  const best=Math.max(...scores.map(([,n])=>n));
+  const winners=scores.filter(([,n])=>n===best);
+  if(best>0&&winners.length===1) addEntry(winners[0][0],0,'roundwin','جولة دونت ماتش');
+  nextRound();
 }
 
 /* ============================== ACTIONS ================================== */
@@ -1133,10 +1154,11 @@ document.addEventListener('click',function(e){
     case 'menu': UI.sheet='settings'; render(); break;
     case 'close-sheet': UI.sheet=null; render(); break;
     case 'sheet-bg': if(e.target.classList.contains('sheet')){ UI.sheet=null; render(); } break;
-    case 't-toggle': if(T.running){ tPause(); toast('المؤقت واقف','#98A5C4'); } else { tStart(); } tPaint(); break;
+    case 't-toggle': if(T.running) tPause(); else tStart(); render(); break;
     case 'peek': { const t=totals(); flash('النتيجة',S.teams.map(x=>x.name+' '+fmt(t[x.id]||0)).join(' · '),'#fff',1500); break; }
     case 'undo': undo(); break;
     case 'start-match': newMatch(); break;
+    case 'start-solo': newMatch(true); window.scrollTo(0,0); break;
     case 'new-match':
       if(S&&S.status==='playing'&&!confirm('نقفل المباراة دي ونبدأ من الأول؟')) break;
       clearMatch(); S=null; UI.sheet=null; render(); break;
@@ -1161,6 +1183,13 @@ document.addEventListener('click',function(e){
       ST.segCount=clamp(ST.segCount,1,Math.max(1,en));
       rebuildQueue(); saveSettings(); render(); break;
     }
+    case 'seg-jump': {
+      const k=el.dataset.k;
+      const rest=ST.order.filter(x=>x!==k);
+      ST.order=el.dataset.dir==='-1'?[k,...rest]:[...rest,k];
+      rebuildQueue(); saveSettings(); render();
+      document.getElementById('order-'+k)?.scrollIntoView({block:'nearest'}); break;
+    }
     case 'seg-move': {
       const k=el.dataset.k, dir=Number(el.dataset.dir);
       const i=ST.order.indexOf(k), j=i+dir;
@@ -1172,11 +1201,9 @@ document.addEventListener('click',function(e){
     case 'toggle-sound': ST.sound=!ST.sound; saveSettings(); render(); break;
 
     /* password */
-    case 'pw-start': d.started=true; saveMatch(); tStart(); render(); break;
-    case 'pw-pause': if(T.running) tPause(); else tStart(); render(); break;
     case 'pw-point': {
       const t=team(el.dataset.t);
-      winPoint(t.id,'باسورد');
+      tPause(); winPoint(t.id,'باسورد');
       flash('نقطة لـ '+t.name,d.item.name,t.color,1100,nextRound); break;
     }
     case 'pw-no': tPause(); flash('عدّيناها',d.item.name,'#98A5C4',900,nextRound); break;
@@ -1189,7 +1216,8 @@ document.addEventListener('click',function(e){
       saveMatch(); render(); break;
     }
     case 'clue-next': {
-      const total=(S.seg.key==='who'?(d.item.clues||[]).length:(d.item.path||[]).length);
+      if(S.seg.key!=='who') break;
+      const total=(d.item.clues||[]).length;
       if(d.shown<total){ d.shown++; if(ST.sound) beep(700,.04,.03); saveMatch(); render(); }
       break;
     }
@@ -1202,7 +1230,7 @@ document.addEventListener('click',function(e){
       if(!d.buzz) break;
       const buzzed=d.buzz; d.failed=(d.failed||[]).concat(buzzed); d.buzz=null;
       const others=S.teams.filter(t=>t.id!==buzzed&&d.failed.indexOf(t.id)<0);
-      if(others.length&&ST.steal){ tStart(); toast('غلط، الفرصة للخصم','#FF2E63'); saveMatch(); render(); }
+      if(others.length&&ST.steal){ toast('غلط، الفرصة للخصم','#FF2E63'); saveMatch(); render(); }
       else { tPause(); flash('محدش جاوب',d.item.answer,'#FF2E63',1500,nextRound); }
       break;
     }
@@ -1212,80 +1240,52 @@ document.addEventListener('click',function(e){
     case 'num-next': nextRound(); break;
 
     /* bank */
-    case 'bk-ok': {
-      const t=S.teams[d.turn%S.teams.length];
-      d.ladder[t.id]=d.ladder[t.id]?d.ladder[t.id]*2:1;
-      d.qn++; d.item=pick('bank');
-      if(ST.sound) beep(780,.05,.05); vibrate(15);
-      saveMatch(); render(); break;
-    }
-    case 'bk-no': {
-      const t=S.teams[d.turn%S.teams.length];
-      d.ladder[t.id]=0; d.turn++; d.qn++; d.item=pick('bank');
-      toast('المبلغ راح · الدور على '+team(S.teams[d.turn%S.teams.length].id).name,'#FF2E63');
-      if(ST.sound) beep(280,.16,.06,'square');
-      saveMatch(); render(); break;
-    }
+    case 'bk-ok': bankAnswer(true); break;
+    case 'bk-no': bankAnswer(false); break;
     case 'bk-bank': {
-      const t=S.teams[d.turn%S.teams.length];
-      const amt=d.ladder[t.id]||0;
-      if(amt){
-        d.banked[t.id]=(d.banked[t.id]||0)+amt;
-        scorePoint(t.id,amt,'بنك');
-        toast('اتبنك '+amt+' لـ '+t.name,t.color);
-      }
-      d.ladder[t.id]=0; d.turn++; d.qn++; d.item=pick('bank');
+      const t=S.teams[d.turn], amt=d.ladder[t.id]||0;
+      if(!amt||d.closing) break;
+      d.blockBanked+=amt; d.ladder[t.id]=0;
+      toast('اتبنك '+amt+' لـ '+t.name,t.color);
       saveMatch(); render(); break;
     }
-    case 'bk-end': endBankRound(); break;
+    case 'bk-end':
+      if(!d.blockDone) break;
+      if(!d.ladder[S.teams[d.turn].id]||confirm('تقفل الدور من غير ما تبنك المبلغ اللي فاضل؟')) finishBankBlock();
+      break;
 
     /* acting */
-    case 'act-ok': {
-      const t=team(d.team);
-      winPoint(t.id,'فريقه عرفها');
+    case 'act-point': {
+      const t=S.teams.find(x=>x.id===el.dataset.team);
+      if(!t) break;
+      tPause(); winPoint(t.id,'تمثيل');
       flash('جولة لـ '+t.name,d.item.name,t.color,1100,nextRound); break;
     }
-    case 'act-opp': {
-      const tid=el.dataset.team||(S.teams.filter(x=>x.id!==d.team)[0]||{}).id;
-      const t=team(tid);
-      winPoint(tid,'الخصم عرفها');
-      flash('جولة لـ '+t.name,d.item.name,t.color,1100,nextRound); break;
-    }
-    case 'act-none': flash('ولا حد عرفها',d.item.name,'#98A5C4',900,nextRound); break;
+    case 'act-none': tPause(); flash('ولا حد عرفها',d.item.name,'#98A5C4',900,nextRound); break;
 
     /* dontmatch */
-    case 'dm-done': {
-      const inp=document.getElementById('dm-in');
-      const txt=inp?inp.value.trim():'';
-      const order=playerOrder();
-      const cur=order[d.idx];
-      if(cur) d.answers.push({teamId:cur.teamId,label:cur.label,text:txt});
-      d.idx++;
-      if(d.idx>=order.length) finishDm();
-      else { UI.focus='dm-in'; saveMatch(); render(); }
-      break;
+    case 'dm-step': {
+      const t=S.teams.find(x=>x.id===el.dataset.team);
+      if(!t||d.dmRecorded) break;
+      d.dmScores[t.id]=clamp(dmScore(d,t)+Number(el.dataset.d),0,t.players.length); saveMatch(); render(); break;
     }
-    case 'dm-skip': {
-      const order=playerOrder(), cur=order[d.idx];
-      if(cur) d.answers.push({teamId:cur.teamId,label:cur.label,text:''});
-      d.idx++;
-      if(d.idx>=order.length) finishDm(); else { UI.focus='dm-in'; saveMatch(); render(); }
-      break;
-    }
+    case 'dm-save': submitDmScores(); break;
     case 'dm-next': nextRound(); break;
   }
 });
 
+document.addEventListener('change',function(e){
+  const el=e.target;
+  if(el.dataset.set==='solo-seg'&&SEG_ORDER.includes(el.value)){ ST.soloSeg=el.value; saveSettings(); }
+  if(el.dataset.set==='solo-count'){ ST.soloCount=clamp(Number(el.value)||1,1,3); saveSettings(); }
+});
 document.addEventListener('input',function(e){
   const el=e.target;
   if(el.dataset.set==='teamName'){ ST.teamNames[Number(el.dataset.i)]=el.value; saveSettings(); syncTeams(); }
   if(el.dataset.set==='timer'){ ST.timers[el.dataset.k]=clamp(parseInt(el.value||'0',10)||0,0,900); saveSettings(); }
   if(el.dataset.num!=null&&S&&S.seg&&S.seg.data&&S.seg.data.vals){ S.seg.data.vals[el.dataset.num]=el.value; saveMatch(); }
-});
-document.addEventListener('keydown',function(e){
-  if(e.key==='Enter'&&e.target&&e.target.id==='dm-in'){ e.preventDefault(); const b=document.querySelector('[data-act="dm-done"]'); if(b) b.click(); }
-});
 
+});
 function syncTeams(){
   if(!S||!S.teams) return;
   const n=ST.teamCount;
@@ -1307,7 +1307,7 @@ function syncPlayers(){
   saveMatch();
 }
 function rebuildQueue(){
-  if(!S||S.status!=='playing'||!S.queue) return;
+  if(!S||S.status!=='playing'||!S.queue||S.solo||S.returnTo) return;
   const done=S.queue.slice(0,S.segIndex+1);
   const rest=ST.order.filter(k=>ST.enabled[k]&&done.indexOf(k)<0).slice(0,Math.max(0,ST.segCount-done.length));
   S.queue=done.concat(rest);
@@ -1324,6 +1324,13 @@ function boot(){
       const m=JSON.parse(raw);
       if(m&&m.status==='playing'&&m.seg&&m.queue&&m.teams){
         S=m;
+        if(S.seg.key==='bank'&&S.seg.data?.item&&!S.seg.data.blocks&&(S.seg.phase==='play'||S.seg.resume)){
+          const d=S.seg.data, banked=d.banked||{}; initBankBlock(d); d.banked=banked; saveMatch();
+        }
+        if(S.seg.key==='dontmatch'&&S.seg.data?.item&&!S.seg.data.dmScores){
+          const d=S.seg.data; d.dmScores={}; d.dmRecorded=d.phase==='reveal';
+          delete d.answers; delete d.results; delete d.idx; delete d.phase; saveMatch();
+        }
         T.key=null; render();
         toast('كمّلنا المباراة اللي كانت مفتوحة','#22D3EE');
         return;
@@ -1364,19 +1371,7 @@ function demoBoot(key){
   if(key==='who'||key==='transfers'){ d.shown=2; }
   if(key==='bank'){ d.ladder={t1:4,t2:0}; d.banked={t1:3,t2:1}; d.turn=0; }
   if(key==='habd'){ d.vals={t1:'6',t2:''}; }
-  if(key==='dontmatch'){
-    const it=d.item, order=playerOrder();
-    const fake=[['البرازيل'],['ألمانيا'],['البرازيل'],['إيطاليا'],['فرنسا'],['إيطاليا']];
-    d.answers=order.map((o,i)=>({teamId:o.teamId,label:o.label,text:(fake[i]||[''])[0]}));
-    d.idx=order.length;
-    const params=new URLSearchParams(location.search);
-    if(params.get('phase')==='reveal'){
-      const groups={};
-      d.answers.forEach(a=>{ const c=canon(a.text,it.pool||[]); a.key=c.key; (groups[c.key]=groups[c.key]||[]).push(a); });
-      d.results=d.answers.map(a=>Object.assign({},a,{unique:!!a.key&&groups[a.key].length===1}));
-      d.phase='reveal';
-    }
-  }
+  if(key==='dontmatch') d.dmScores={t1:'2',t2:'1'};
   saveMatch(); render();
   setTimeout(()=>{ if(T.total){ T.running=false; } },0);
 }
