@@ -278,8 +278,7 @@ table.board td.n{text-align:center;font-variant-numeric:tabular-nums}
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="مسائو تحدي">
+
 </head>
 <body>
 <div id="app"></div>
@@ -384,19 +383,19 @@ let S=null, UI={sheet:null};
 function saveMatch(){ try{ if(S) localStorage.setItem(LS_MATCH,JSON.stringify(S)); }catch(e){} }
 function clearMatch(){ try{ localStorage.removeItem(LS_MATCH); }catch(e){} }
 
-/* --------------- تتبّع السحب (خلفي بالكامل، مفيش واجهة ولا أرقام على الشاشة) --------------- */
-const SHEET_ID='1Kllxo6KTeV_zvoqyHgsfZ-5FgUZHKAF4Z9pNBF_cjAU';
-const SHEET_TABS={password:758353900,who:1878665855,transfers:1185401367,habd:958298349,bank:800592371,acting:1986909987,dontmatch:1159828946};
-const USAGE_BACKEND={"url":"https://iuoashaxuqtzdlzetkkl.supabase.co","key":"sb_publishable_r0rB8KbhhArZVtx0BFyEUw_BAl3lsNE"}; // {url, key}: use only the Supabase publishable key.
+/* --------------- بنك الأسئلة عن بعد + تتبّع السحب (خلفي بالكامل، مفيش واجهة ولا أرقام على الشاشة) --------------- */
+const USAGE_BACKEND={"url":"https://iuoashaxuqtzdlzetkkl.supabase.co","key":"sb_publishable_r0rB8KbhhArZVtx0BFyEUw_BAl3lsNE"}; // {url, key}: publishable key only.
 const LS_BANK_SYNC='fq.bank.sync.v1';
 const ID_RE=/^[^\x00-\x1F\x7F]{1,120}$/;
-const USAGE={loaded:false,pending:[],shared:Object.create(null),remote:null,flight:null,lastRead:0};
+const BATCH_N=10, CACHE_CAP=350;
+const USAGE={loaded:false,pending:[],shared:Object.create(null),flight:null};
+const QB={queue:Object.create(null),busy:Object.create(null),cache:Object.create(null)};
 function usageLoad(){
   if(USAGE.loaded)return;
   USAGE.loaded=true;
   try{
     const data=JSON.parse(localStorage.getItem(LS_BANK_SYNC)||'null');
-    if(data){ USAGE.pending=Array.isArray(data.pending)?data.pending:[]; USAGE.shared=Object.assign(Object.create(null),data.shared); USAGE.remote=validRemoteBank(data.items)?data.items:null; }
+    if(data){ USAGE.pending=Array.isArray(data.pending)?data.pending:[]; USAGE.shared=Object.assign(Object.create(null),data.shared||{}); }
     else {
       const old=JSON.parse(localStorage.getItem(LS_USAGE)||'null');
       USAGE.pending=(old?.log||[]).filter(x=>ID_RE.test(x.id)).map(x=>({event:drawEventId(),id:x.id,ts:x.ts}));
@@ -406,7 +405,7 @@ function usageLoad(){
 }
 function drawEventId(){return globalThis.crypto?.randomUUID?.()||('e'+Date.now()+'-'+uid()+uid());}
 function persistSync(){
-  try {localStorage.setItem(LS_BANK_SYNC,JSON.stringify({pending:USAGE.pending,shared:USAGE.shared,items:null}));return true;}catch(e){return false;}
+  try {localStorage.setItem(LS_BANK_SYNC,JSON.stringify({pending:USAGE.pending,shared:USAGE.shared}));return true;}catch(e){return false;}
 }
 function bankCache(job){
   return new Promise((resolve,reject)=>{
@@ -416,111 +415,109 @@ function bankCache(job){
     open.onsuccess=()=>{const db=open.result;try{const req=job(db);let result;req.onsuccess=()=>{result=req.result;};req.transaction.oncomplete=()=>{db.close();resolve(result);};req.transaction.onabort=()=>{db.close();reject(req.transaction.error);};}catch(e){db.close();reject(e);}};
   });
 }
-function saveCachedBank(items){return bankCache(db=>db.transaction('cache','readwrite').objectStore('cache').put(items,'bank'));}
-function loadCachedBank(){return bankCache(db=>db.transaction('cache','readonly').objectStore('cache').get('bank')).then(items=>{if(!USAGE.remote&&validRemoteBank(items))USAGE.remote=items;});}
-function validRemoteBank(items,onlySeg){
-  if(!Array.isArray(items)||!items.length)return false;
-  const seen=new Set(), segs=new Set();
+function validItem(it,seg){
+  if(!it||typeof it.id!=='string'||!ID_RE.test(it.id))return false;
+  if(seg&&it.seg!==seg)return false;
+  if(!SEG_ORDER.includes(it.seg)||![1,2,3].includes(it.diff))return false;
   const list=v=>Array.isArray(v)&&v.length&&v.every(x=>typeof x==='string');
-  for(const it of items){
-    if(!it||typeof it.id!=='string'||!ID_RE.test(it.id)||seen.has(it.id)||!SEG_ORDER.includes(it.seg)||![1,2,3].includes(it.diff))return false;
-    if(it.seg==='password'&&(!it.name||!list(it.clubs)))return false;
-    if(it.seg==='who'&&(!it.answer||!list(it.clues)))return false;
-    if(it.seg==='transfers'&&(!it.answer||!list(it.path)))return false;
-    if(it.seg==='habd'&&(!it.q||!Number.isFinite(it.answer)))return false;
-    if(it.seg==='bank'&&(!it.q||!it.a))return false;
-    if(it.seg==='acting'&&!it.name)return false;
-    if(it.seg==='dontmatch'&&(!it.q||!list(it.pool)||!Number.isSafeInteger(it.width)||it.width<6))return false;
-    seen.add(it.id);segs.add(it.seg);
-  }
-  return onlySeg?segs.size===1&&segs.has(onlySeg):segs.size===SEG_ORDER.length;
+  if(it.seg==='password'&&(!it.name||!list(it.clubs)))return false;
+  if(it.seg==='who'&&(!it.answer||!list(it.clues)))return false;
+  if(it.seg==='transfers'&&(!it.answer||!list(it.path)))return false;
+  if(it.seg==='habd'&&(!it.q||!Number.isFinite(it.answer)))return false;
+  if(it.seg==='bank'&&(!it.q||!it.a))return false;
+  if(it.seg==='acting'&&!it.name)return false;
+  if(it.seg==='dontmatch'&&(!it.q||!list(it.pool)||!Number.isSafeInteger(it.width)||it.width<6))return false;
+  return true;
 }
-function parseSheetCsv(text,seg){
-  const rows=[];let row=[],value='',quoted=false;
-  for(let i=0;i<text.length;i++){
-    const c=text[i];
-    if(c==='"'){
-      if(quoted&&text[i+1]==='"'){value+='"';i++;}
-      else if(quoted||value==='')quoted=!quoted;
-      else value+=c;
-    }else if(!quoted&&(c===','||c==='\n'||c==='\r')){
-      row.push(value);value='';
-      if(c!==','){rows.push(row);row=[];if(c==='\r'&&text[i+1]==='\n')i++;}
-    }else value+=c;
-  }
-  if(quoted)throw Error('Malformed CSV');
-  if(row.length||value){row.push(value);rows.push(row);}
-  const keys={password:'name country clubs pos',who:'answer clues fact',transfers:'answer path fact',habd:'q answer unit fact',bank:'q a alts',acting:'name hint',dontmatch:'q pool width'};
-  const list=new Set(['clubs','clues','path','alts','pool']);
-  const headers=(rows.shift()||[]).map(x=>x.replace(/^\uFEFF/,'').trim());
-  const fields=['id','diff','vol','checked',...keys[seg].split(' ')];
-  if(fields.some(k=>!headers.includes(k)))throw Error('Invalid tab headers');
-  return rows.map(r=>{
-    const obj={seg};
-    for(const k of fields){const v=String(r[headers.indexOf(k)]||'').trim();obj[k]=list.has(k)?v.split('|').map(x=>x.trim()).filter(Boolean):v;}
-    obj.diff=Number(obj.diff);
-    if(seg==='habd')obj.answer=obj.answer===''?NaN:Number(obj.answer);
-    if(seg==='dontmatch')obj.width=Number(obj.width);
-    return obj;
-  }).filter(x=>x.id);
+function rowToItem(row){
+  if(!row||typeof row.segment!=='string')return null;
+  const payload=(row.payload&&typeof row.payload==='object')?row.payload:{};
+  const it=Object.assign({},payload,{id:row.id,seg:row.segment,diff:Number(row.difficulty)||2,width:Number(row.width)||0,used:Number(row.times_used)||0});
+  return validItem(it,row.segment)?it:null;
 }
-async function syncCsvBank(){
-  const results=await Promise.allSettled(SEG_ORDER.map(async seg=>{
-    const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid='+SHEET_TABS[seg];
-    const response=await fetch(url,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(30000)});
-    if(!response.ok)throw Error('CSV unavailable');
-    return parseSheetCsv(await response.text(),seg);
-  }));
-  const items=results.flatMap((x,i)=>x.status==='fulfilled'&&x.value.length&&validRemoteBank(x.value,SEG_ORDER[i])?x.value:(USAGE.remote||BANK.items).filter(row=>row.seg===SEG_ORDER[i]));
-  if(!validRemoteBank(items))throw Error('CSV bank validation');
-  USAGE.remote=items; saveCachedBank(items).catch(()=>{});return true;
+function trimCache(seg){
+  const arr=QB.cache[seg];
+  if(arr&&arr.length>CACHE_CAP)QB.cache[seg]=arr.slice(-CACHE_CAP);
 }
-async function syncSharedUsage(){
-  const {url,key}=USAGE_BACKEND;
-  const api=async(path,opts={})=>{
-    const res=await fetch(url+'/rest/v1/'+path,{...opts,credentials:'omit',cache:'no-store',
-      signal:AbortSignal.timeout(8000),headers:{apikey:key,...opts.headers}});
-    if(!res.ok)throw Error('Usage service unavailable');
-    return res.json();
-  };
-  const acknowledged=new Set();
-  // Snapshot: draws made while the requests are running remain queued.
-  const pending=USAGE.pending.slice();
-  for(let i=0;i<pending.length;i+=100){
-    const result=await api('rpc/record_quiz_draws',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({events:pending.slice(i,i+100)})});
-    if(!result.ok||!Array.isArray(result.ack)||!Array.isArray(result.ignored))throw Error('No usage acknowledgment');
-    for(const id of [...result.ack,...result.ignored])acknowledged.add(id);
-  }
-  const shared=Object.create(null);
-  let after='';
-  for(;;){
-    const filter=after?'&question_id=gt.'+encodeURIComponent(after):'';
-    const rows=await api('question_counts?select=question_id,count,last_used&order=question_id.asc&limit=500'+filter);
-    if(!Array.isArray(rows))throw Error('Invalid count response');
-    for(const r of rows){
-      if(!ID_RE.test(r.question_id)||!Number.isSafeInteger(Number(r.count))||Number(r.count)<0)throw Error('Invalid counter');
-      shared[r.question_id]={n:Number(r.count),last:Date.parse(r.last_used)||0};
+let cacheDue=0;
+function saveCacheSoon(){
+  clearTimeout(cacheDue);
+  cacheDue=setTimeout(()=>{bankCache(db=>db.transaction('cache','readwrite').objectStore('cache').put(QB.cache,'bank')).catch(()=>{});},1200);
+}
+function loadCachedBank(){
+  return bankCache(db=>db.transaction('cache','readonly').objectStore('cache').get('bank')).then(saved=>{
+    if(!saved||typeof saved!=='object')return;
+    for(const seg of SEG_ORDER){
+      const arr=Array.isArray(saved[seg])?saved[seg].filter(it=>validItem(it,seg)):[];
+      if(arr.length)QB.cache[seg]=arr;
     }
-    if(rows.length<500)break;
-    const next=rows.at(-1).question_id;
-    if(next===after)throw Error('Invalid count cursor');after=next;
-  }
-  USAGE.shared=shared;
-  USAGE.pending=USAGE.pending.filter(e=>!acknowledged.has(e.event));
-  persistSync();return true;
+  }).catch(()=>{});
 }
-async function syncBank(){
-  if(DEMO||!navigator.onLine||location.protocol==='file:')return false;
+async function refill(seg){
+  const {url,key}=USAGE_BACKEND;
+  if(DEMO||!url||!key||!navigator.onLine||location.protocol==='file:')return false;
+  if(QB.busy[seg])return false;
+  QB.busy[seg]=true;
+  try{
+    usageLoad();
+    const want={easy:1,medium:2,hard:3}[ST.difficulty]||null;
+    const w=(seg==='dontmatch')?Math.max(0,dmWriters()+2):0;
+    const excluded=new Set(S?(S.used[seg]||[]):[]);
+    for(const e of USAGE.pending)excluded.add(e.id);
+    for(const it of (QB.queue[seg]||[]))excluded.add(it.id);
+    const res=await fetch(url+'/rest/v1/rpc/next_quiz_questions',{method:'POST',credentials:'omit',cache:'no-store',
+      signal:AbortSignal.timeout(6000),headers:{apikey:key,'Content-Type':'application/json'},
+      body:JSON.stringify({s:seg,d:want,w:w,excluded:[...excluded].slice(0,3000),n:BATCH_N*2})});
+    if(!res.ok)throw Error('bank unavailable');
+    const rows=await res.json();
+    if(!Array.isArray(rows))throw Error('bank invalid');
+    const q=QB.queue[seg]||(QB.queue[seg]=[]);
+    const have=new Set(q.map(x=>x.id));
+    const cache=QB.cache[seg]||(QB.cache[seg]=[]);
+    const cached=new Set(cache.map(x=>x.id));
+    let added=0;
+    for(const row of rows){
+      const it=rowToItem(row);
+      if(!it||have.has(it.id))continue;
+      have.add(it.id);q.push(it);added++;
+      if(!cached.has(it.id)){cached.add(it.id);cache.push(it);}
+    }
+    trimCache(seg);saveCacheSoon();
+    return added>0;
+  }catch(e){return false;}
+  finally{QB.busy[seg]=false;}
+}
+function ensure(seg){
+  if((QB.queue[seg]||[]).length<Math.max(2,Math.ceil(BATCH_N/2)))refill(seg);
+}
+function prefetchAll(){
+  for(const seg of SEG_ORDER){if(seg==='dontmatch'&&!S)continue;refill(seg);}
+}
+let flushing=false;
+async function flushPending(){
+  const {url,key}=USAGE_BACKEND;
+  if(DEMO||!url||!key||!navigator.onLine||location.protocol==='file:')return false;
+  if(flushing)return false;
   usageLoad();
-  if(USAGE.flight)return USAGE.flight;
-  const readBank=Date.now()-USAGE.lastRead>=60000;
-  if(readBank)USAGE.lastRead=Date.now();
-  USAGE.flight=Promise.all([
-    readBank?syncCsvBank().catch(()=>false):false,
-    USAGE_BACKEND?syncSharedUsage().catch(()=>false):false
-  ]);
-  try{return (await USAGE.flight).some(Boolean);}finally{USAGE.flight=null;}
+  if(!USAGE.pending.length)return true;
+  flushing=true;
+  try{
+    const acknowledged=new Set();
+    const pending=USAGE.pending.slice();
+    for(let i=0;i<pending.length;i+=100){
+      const res=await fetch(url+'/rest/v1/rpc/record_quiz_draws',{method:'POST',credentials:'omit',cache:'no-store',
+        signal:AbortSignal.timeout(8000),headers:{apikey:key,'Content-Type':'application/json'},
+        body:JSON.stringify({events:pending.slice(i,i+100)})});
+      if(!res.ok)throw Error('usage service unavailable');
+      const result=await res.json();
+      if(!result||!result.ok||!Array.isArray(result.ack)||!Array.isArray(result.ignored))throw Error('no ack');
+      for(const id of [...result.ack,...result.ignored])acknowledged.add(id);
+    }
+    USAGE.pending=USAGE.pending.filter(e=>!acknowledged.has(e.event));
+    persistSync();
+    return true;
+  }catch(e){return false;}
+  finally{flushing=false;}
 }
 let syncDue;
 function usageNote(it){
@@ -528,7 +525,7 @@ function usageNote(it){
   usageLoad();
   USAGE.pending.push({event:drawEventId(),id:it.id,ts:Date.now()});
   persistSync();
-  if(USAGE_BACKEND){clearTimeout(syncDue);syncDue=setTimeout(syncBank,500);}
+  if(USAGE_BACKEND){clearTimeout(syncDue);syncDue=setTimeout(flushPending,500);}
 }
 function weightedPick(pool){
   usageLoad();
@@ -589,6 +586,7 @@ function startSegment(i){
   const key=S.queue[i];
   S.seg={key, round:1, phase:'intro', data:{}};
   tReset(0); T.key=null;
+  refill(key); ensure(key);
   saveMatch(); render();
 }
 function actorFor(t){
@@ -597,9 +595,10 @@ function actorFor(t){
 }
 function dmWriters(){ return S.teams.reduce((a,t)=>a+(t.players?t.players.length:0),0); }
 function pickDontMatch(){
-  const pool=eligiblePool('dontmatch',i=>i.width>=dmWriters()+2);
-  if(!pool.length) return {id:'dm-none',seg:'dontmatch',diff:1,q:'',pool:[],width:0,noQ:true};
-  return recordDraw('dontmatch',pool);
+  const fits=i=>i.width>=dmWriters()+2;
+  const it=takeQueued('dontmatch',fits)||pickFromOffline('dontmatch',fits);
+  if(!it) return {id:'dm-none',seg:'dontmatch',diff:1,q:'',pool:[],width:0,noQ:true};
+  return serve('dontmatch',it);
 }
 function enterRound(){
   const key=S.seg.key;
@@ -697,31 +696,51 @@ function undo(){
 }
 
 /* --------------------------- question bank ------------------------------- */
-function bankItems(segKey){
-  usageLoad();return (USAGE.remote||BANK.items).filter(i=>i.seg===segKey);
+function offlinePool(segKey){
+  usageLoad();
+  const seen=new Set(),out=[];
+  const push=arr=>{for(const it of (arr||[])){if(!it||seen.has(it.id)||it.seg!==segKey||!validItem(it,segKey))continue;seen.add(it.id);out.push(it);}};
+  push(QB.queue[segKey]);push(QB.cache[segKey]);push(BANK.items);
+  return out;
 }
-function eligiblePool(segKey,fits=()=>true){
-  let pool=bankItems(segKey).filter(fits);
+function fitsDifficulty(pool){
   const want={easy:1,medium:2,hard:3}[ST.difficulty];
-  if(want){const filtered=pool.filter(i=>i.diff===want);if(filtered.length)pool=filtered;}
-  return pool;
+  if(!want)return pool;
+  const filtered=pool.filter(i=>i.diff===want);
+  return filtered.length?filtered:pool;
 }
-function recordDraw(segKey,eligible){
-  const used=S.used[segKey]||[];
-  let pool=eligible.filter(i=>!used.includes(i.id));
-  if(!pool.length){S.used[segKey]=[];S.exhausted[segKey]=true;pool=eligible;}
-  const it=weightedPick(pool);
+function takeQueued(segKey,fits=()=>true){
+  const q=QB.queue[segKey];
+  if(!q||!q.length)return null;
+  const used=new Set(S?(S.used[segKey]||[]):[]);
+  let found=null;
+  const keep=[];
+  for(const it of q){
+    if(used.has(it.id))continue;
+    if(!found&&fits(it)){found=it;continue;}
+    keep.push(it);
+  }
+  QB.queue[segKey]=keep;
+  return found;
+}
+function serve(segKey,it){
   S.used[segKey]=(S.used[segKey]||[]).concat(it.id);
   usageNote(it);
   saveMatch();
+  ensure(segKey);
   return it;
 }
-function pick(segKey){
-  const pool=eligiblePool(segKey);
-  if(!pool.length)return {id:'empty-'+segKey,seg:segKey,diff:1,q:'مفيش أسئلة في الفقرة دي',a:'—',name:'—',answer:'—',clues:[],path:[],pool:[]};
-  return recordDraw(segKey,pool);
+function pickFromOffline(segKey,fits=()=>true){
+  const used=new Set(S.used[segKey]||[]);
+  let pool=fitsDifficulty(offlinePool(segKey).filter(i=>fits(i)&&!used.has(i.id)));
+  if(!pool.length){S.used[segKey]=[];S.exhausted[segKey]=true;pool=fitsDifficulty(offlinePool(segKey).filter(fits));}
+  return pool.length?weightedPick(pool):null;
 }
-
+function pick(segKey){
+  const it=takeQueued(segKey)||pickFromOffline(segKey);
+  if(!it)return {id:'empty-'+segKey,seg:segKey,diff:1,q:'مفيش أسئلة في الفقرة دي',a:'—',name:'—',answer:'—',clues:[],path:[],pool:[]};
+  return serve(segKey,it);
+}
 /* ------------------------------ timer ----------------------------------- */
 const T={total:0,left:0,running:false,started:false,raf:0,last:0,onEnd:null,key:null};
 const RING=2*Math.PI*44;
@@ -1489,7 +1508,7 @@ function demoBoot(key){
   setTimeout(()=>{ if(T.total){ T.running=false; } },0);
 }
 boot();
-if(!DEMO){usageLoad();loadCachedBank().catch(()=>{});syncBank();window.addEventListener('online',syncBank);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBank();});}
+if(!DEMO){usageLoad();loadCachedBank().then(prefetchAll).catch(prefetchAll);flushPending();window.addEventListener('online',()=>{flushPending();prefetchAll();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){flushPending();for(const s of SEG_ORDER)ensure(s);}});}
 
 </script>
 <script>

@@ -1,5 +1,5 @@
-const CACHE = 'masao-v14';
-// v13 syncs shared usage while retaining offline play.
+const CACHE = 'masao-v15';
+// v15 reads bounded batches from Supabase, keeps the bundled starter bank offline.
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
