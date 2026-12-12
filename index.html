@@ -28,7 +28,7 @@
 html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
   font-family:Cairo,system-ui,-apple-system,"Segoe UI",sans-serif;
   font-feature-settings:"kern" 1; -webkit-text-size-adjust:100%;}
-body{min-height:100dvh;overflow-x:hidden}
+body{min-height:100dvh;overflow-x:clip}
 body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
   background:
    radial-gradient(900px 520px at 85% -10%, rgba(0,230,118,.16), transparent 60%),
@@ -67,8 +67,10 @@ h1,h2,h3,p{margin:0}
 .tb-seg{font-weight:900;font-size:17px}
 .tb-round{font-size:11px;color:var(--muted);margin-top:3px;letter-spacing:.02em}
 /* ---------- scoreboard ---------- */
-.scores{display:flex;gap:8px}
-.scores.compact .sc{padding:6px 10px}
+.play-header{position:sticky;top:0;top:var(--safe-t);z-index:10;display:grid;gap:8px;background:#0C1924;border-radius:18px;padding:0 0 4px}
+.scores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-height:650px){.play-header .sc{padding:5px 9px}.play-header .sc-num{font-size:17px}}
+.sc{padding:6px 10px}
 .scores.compact .sc-name{font-size:12px}
 .scores.compact .sc-num{font-size:17px}
 .scores.hidden{display:none}
@@ -268,6 +270,8 @@ table.board td.n{text-align:center;font-variant-numeric:tabular-nums}
 .solo-picker select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:#162136;color:var(--ink);font:700 15px Cairo,sans-serif;padding:0 12px}
 .dm-scores .stepper{margin-top:6px;justify-content:space-between}
 .dm-scores .stepper button:disabled{opacity:.35}
+#solo-error{color:#FFE879;font-size:13px}
+#solo-error:empty{display:none}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#00E676">
@@ -352,13 +356,16 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 
 /* ---------------------------- settings ---------------------------------- */
+const OLD_NAMES=['ولاد الحتة','عيال السطوح','العتاولة','الترابيزة','قهوة النص','كشري باللحمة'];
+const DEFAULT_NAMES=['نجوم الحارة','ملوك الناصية','فرقة الماتش','أبطال البلكونة','كباتن القهوة','ولاد الملعب'];
+const MAX_SOLO_REPEATS=9999;
 function defaults(){
   const timers={}, points={};
   SEG_ORDER.forEach(k=>{timers[k]=SEG[k].defTimer; points[k]=SEG[k].defPoints;});
   return {
-    teamCount:2, playersPerTeam:2, teamNames:['ولاد الحتة','عيال السطوح','العتاولة','الترابيزة','قهوة النص','كشري باللحمة'],
+    teamCount:2, playersPerTeam:2, teamNames:DEFAULT_NAMES.slice(),
     order:SEG_ORDER.slice(), enabled:{password:true,who:true,transfers:true,habd:true,bank:true,acting:true,dontmatch:true},
-    segCount:7, soloSeg:'password', soloCount:1, timers, tally:'points', scoreboard:'always',
+    segCount:7, soloSeg:'password', soloCount:1, soloCustom:'', timers, tally:'points',
     difficulty:'mixed', steal:true, sound:true
   };
 }
@@ -366,6 +373,8 @@ let ST = defaults();
 function saveSettings(){ try{localStorage.setItem(LS_SETTINGS,JSON.stringify(ST));}catch(e){} }
 function loadSettings(){
   try{ const r=localStorage.getItem(LS_SETTINGS); if(r){ const o=JSON.parse(r); ST=Object.assign(defaults(),o);
+    delete ST.scoreboard;
+    if(Array.isArray(o.teamNames)&&o.teamNames.length===OLD_NAMES.length&&OLD_NAMES.every((x,i)=>x===o.teamNames[i])) ST.teamNames=DEFAULT_NAMES.slice();
     ST.timers=Object.assign(defaults().timers,o.timers||{});
     ST.enabled=Object.assign(defaults().enabled,o.enabled||{}); } }catch(e){}
 }
@@ -437,7 +446,13 @@ function team(id){ return S.teams.find(t=>t.id===id)||{id:'?',name:'—',color:'
 
 function newMatch(solo=false){
   const key=SEG_ORDER.includes(ST.soloSeg)?ST.soloSeg:'password';
-  const q=solo?Array(clamp(Math.trunc(Number(ST.soloCount))||1,1,3)).fill(key):ST.order.filter(k=>ST.enabled[k]).slice(0,clamp(ST.segCount,1,7));
+  const repeat=ST.soloCount==='custom'?Number(ST.soloCustom):Number(ST.soloCount);
+  if(solo&&(!Number.isInteger(repeat)||repeat<1||repeat>MAX_SOLO_REPEATS)){
+    const field=document.getElementById('solo-custom'); if(field) field.focus();
+    const error=document.getElementById('solo-error'); if(error) error.textContent='اكتب عدد من 1 لـ '+MAX_SOLO_REPEATS+' مرة.';
+    return;
+  }
+  const q=solo?Array(repeat).fill(key):ST.order.filter(k=>ST.enabled[k]).slice(0,clamp(ST.segCount,1,7));
   if(!q.length) q.push('password');
   S={ id:uid(), createdAt:Date.now(), status:'playing',
       teams:buildTeams(ST.teamCount,ST.playersPerTeam,ST.teamNames),
@@ -475,7 +490,7 @@ function pickDontMatch(){
   const writers=dmWriters(), need=writers+2;
   const fits=i=>((i.width!=null?i.width:(i.pool||[]).length)>=need);
   let pool=bankItems('dontmatch').filter(i=>fits(i)&&(S.used.dontmatch||[]).indexOf(i.id)<0);
-  if(!pool.length&&!S.solo){
+  if(!pool.length){
     S.used.dontmatch=[];
     pool=bankItems('dontmatch').filter(fits);
   }
@@ -720,18 +735,17 @@ function timerControls(){
 }
 function topbar(){
   const cfg=SEG[S.seg.key];
-  const hidden=ST.scoreboard==='hidden';
-  return '<div class="topbar">'+
+  return '<div class="play-header"><div class="topbar">'+
     '<button class="icon-btn" data-act="menu" aria-label="الإعدادات">'+ico('gear',20)+'</button>'+
     '<div class="tb-mid"><div class="tb-seg" style="color:'+cfg.acc+'">'+ico(S.seg.key,18)+'<span>'+cfg.name+'</span></div>'+
       '<div class="tb-round">جولة '+S.seg.round+' من '+cfg.rounds+' · فقرة '+(S.segIndex+1)+'/'+S.queue.length+'</div></div>'+
     '<button class="icon-btn" data-act="undo" aria-label="تراجع عن آخر نقطة">'+ico('undo',19)+'</button>'+
     '<button class="icon-btn" data-act="back" aria-label="رجوع">'+ico('back',19)+'</button>'+
-  '</div>'+scoreboardHTML();
+  '</div>'+scoreboardHTML()+'</div>';
 }
 function scoreboardHTML(){
   const t=totals(), max=Math.max.apply(null,S.teams.map(x=>t[x.id]||0));
-  return '<div class="scores '+ST.scoreboard+'">'+S.teams.map(x=>{
+  return '<div class="scores" aria-label="لوحة النتيجة">'+S.teams.map(x=>{
     const v=t[x.id]||0;
     return '<div class="sc '+((v===max&&max>0)?'sc-lead':'')+'" style="--c:'+x.color+'" data-team="'+x.id+'">'+
       '<div class="sc-name">'+esc(x.name)+'</div><div class="sc-num num">'+fmt(v)+'</div></div>';
@@ -752,7 +766,9 @@ function soloPicker(){
     SEG_ORDER.map(k=>'<option value="'+k+'" '+(k===ST.soloSeg?'selected':'')+'>'+SEG[k].name+'</option>').join('')+
     '</select><label class="team-label" for="solo-count">تلعبها كام مرة؟</label><select id="solo-count" data-set="solo-count">'+
     ['مرة واحدة','مرتين','3 مرات'].map((n,i)=>'<option value="'+(i+1)+'" '+(Number(ST.soloCount)===i+1?'selected':'')+'>'+n+'</option>').join('')+
-    '</select><div class="tiny muted">كل مرة 5 جولات. المباراة العادية لسه تحت.</div>'+
+    '<option value="custom" '+(ST.soloCount==='custom'?'selected':'')+'>عدد تاني</option></select>'+
+    (ST.soloCount==='custom'?'<label class="tiny team-label" for="solo-custom">اكتب العدد</label><input type="number" inputmode="numeric" min="1" max="'+MAX_SOLO_REPEATS+'" step="1" id="solo-custom" data-set="solo-custom" value="'+esc(ST.soloCustom)+'" placeholder="مثلاً 5"><div id="solo-error" role="status"></div>':'')+
+    '<div class="tiny muted">كل مرة 5 جولات. لو خلصت الأسئلة المتاحة، السحب يلف عليها تاني.</div>'+
     '<button class="btn sm" data-act="start-solo">العب الفقرة</button></div>';
 }
 function segRow(k){
@@ -796,12 +812,8 @@ function settingsFormHTML(){
     '<div style="margin-top:10px">'+ST.order.map(segRow).join('')+'</div>'+
     '<div class="tiny muted">ث = ثواني المؤقت (0 = من غير مؤقت)</div>'+
   '</div>'+
-  '<div class="sec-title">الحساب والشكل</div>'+
+  '<div class="sec-title">حساب المباراة</div>'+
   '<div class="card">'+
-    '<div class="field" style="display:block"><label>شكل لوحة النتيجة</label>'+
-      '<div class="pill-group" style="margin-top:8px">'+
-        pill('scoreboard','always','دايماً')+pill('scoreboard','compact','صغيرة')+pill('scoreboard','hidden','مخفية')+
-      '</div></div>'+
     '<div class="field" style="display:block"><label>طريقة الحساب</label>'+
       '<div class="pill-group" style="margin-top:8px">'+
         pill('tally','points','بالنقط')+pill('tally','rounds','بعدد الجولات')+
@@ -816,7 +828,7 @@ function settingsFormHTML(){
       '<button class="switch '+(ST.sound?'on':'')+'" data-act="toggle-sound"></button></div>'+
   '</div>';
 }
-const TEAM_NAMES=['ولاد الحتة','عيال السطوح','آخر الزقاق','ناصية الشارع','حارة المطافي','شارع الترعة','تحت البيت','قهوة النص','حوش العيلة','العتاولة','استغماية','طاق طاق طاقية','الشرطة والحرامي','الكورة الحمرا','سبع طوبة','حجرين ومرمى','الكورة في البلكونة','اللي جاب الكورة يلعب','الشبشب الطاير','الكورة المخرومة','كورة ببلاش','كورة وطش','مفيش حارس','اللي يغلط يمشي','الحكم ظلمنا','بنغش ومش بنخاف','مش بتوع كورة','فريق الفشل','دقة قديمة','صنايعية','عاملين فيها','الغلبانين','عيال الجيران','الجدعان','الترابيزة','الوحوش الكسلانة','عصابة الميكروباص','كابتن ماجد','كوتش محمد','رجالة أمي','يا جدعان','التكاتك','البعبع','زحمة يا دنيا','كشري باللحمة','ساندوتش طعمية','فطير مشلتت','مشروع فشل','نص الليل','عيل صغير','حلوين ومش بتوع كورة','أشبال الحتة','نجوم القهوة','مفيش تركيز','خمسة وخلاص','نادي المشدين','عيلة الكبدة','بهوات الشارع','فريق النوم','برنسات الكورة','أساطير القهوة','الشلة','أبطال البلكونة','عمالقة الفشل','بتوع آخر الشارع','ولاد البلد','فريق القهوة','جروب الواتس'];
+const TEAM_NAMES=[...DEFAULT_NAMES,'كباتن الرصيف','ملوك البينالتي','كورة الشارع','آخر دقيقة','دكة البدلا','هدف عالطاير','شلة الماتش','توهان دفاعي','نص الملعب','جول من بعيد','عيال الدكة','التسديدة الطايشة','الحكم ظلمنا','مفيش حارس','فريق القهوة','دقيقة بدل ضايع','الشبشب الطاير','حجرين ومرمى','الكورة في البلكونة','أبطال الحتة','الكورة معانا','الجول الذهبي','كورة وقهوة'];
 let lastNames='';
 function suggestNames(){
   const n=clamp(ST.teamCount,2,6);
@@ -1155,7 +1167,7 @@ document.addEventListener('click',function(e){
     case 'close-sheet': UI.sheet=null; render(); break;
     case 'sheet-bg': if(e.target.classList.contains('sheet')){ UI.sheet=null; render(); } break;
     case 't-toggle': if(T.running) tPause(); else tStart(); render(); break;
-    case 'peek': { const t=totals(); flash('النتيجة',S.teams.map(x=>x.name+' '+fmt(t[x.id]||0)).join(' · '),'#fff',1500); break; }
+
     case 'undo': undo(); break;
     case 'start-match': newMatch(); break;
     case 'start-solo': newMatch(true); window.scrollTo(0,0); break;
@@ -1277,10 +1289,11 @@ document.addEventListener('click',function(e){
 document.addEventListener('change',function(e){
   const el=e.target;
   if(el.dataset.set==='solo-seg'&&SEG_ORDER.includes(el.value)){ ST.soloSeg=el.value; saveSettings(); }
-  if(el.dataset.set==='solo-count'){ ST.soloCount=clamp(Number(el.value)||1,1,3); saveSettings(); }
+  if(el.dataset.set==='solo-count'){ ST.soloCount=el.value==='custom'?'custom':clamp(Number(el.value)||1,1,3); saveSettings(); render(); if(ST.soloCount==='custom') document.getElementById('solo-custom')?.focus(); }
 });
 document.addEventListener('input',function(e){
   const el=e.target;
+  if(el.dataset.set==='solo-custom'){ ST.soloCustom=el.value; saveSettings(); document.getElementById('solo-error').textContent=''; }
   if(el.dataset.set==='teamName'){ ST.teamNames[Number(el.dataset.i)]=el.value; saveSettings(); syncTeams(); }
   if(el.dataset.set==='timer'){ ST.timers[el.dataset.k]=clamp(parseInt(el.value||'0',10)||0,0,900); saveSettings(); }
   if(el.dataset.num!=null&&S&&S.seg&&S.seg.data&&S.seg.data.vals){ S.seg.data.vals[el.dataset.num]=el.value; saveMatch(); }
