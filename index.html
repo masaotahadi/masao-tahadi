@@ -900,11 +900,10 @@ function scoreboardHTML(){
 
 /* ------------------------------ setup ----------------------------------- */
 function viewSetup(){
-  return '<div class="hero"><div class="tag">لعبة كورة للتجمعات</div><h1>مسائو <span>تحدي</span></h1>'+
-    '<p style="font-size:15px;line-height:1.75">7 فقرات، فريقين، وواحد ماسك الموبايل وبيحكم.<br>يلا نشوف مين فيكم فاهم كورة.</p></div>'+
-    soloPicker()+settingsFormHTML()+
-    '<div class="spacer"></div>'+
-    '<button class="btn" data-act="start-match">يلا نبدأ</button>';
+  return '<div class="hero"><h1>مسائو <span>تحدي</span></h1></div>'+
+    settingsFormHTML()+
+    '<button class="btn" data-act="start-match">يلا نبدأ</button>'+
+    soloPicker();
 }
 function soloPicker(){
   return '<div class="sec-title">العب فقرة لوحدها</div><div class="card solo-picker">'+
