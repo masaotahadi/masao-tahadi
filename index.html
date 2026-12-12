@@ -335,6 +335,7 @@ const ICONS={
   gear:'<path d="M3.5 7h9M17 7h3.5M3.5 12h3.5M12 12h8.5M3.5 17h8M16 17h4.5"/><circle cx="14.8" cy="7" r="2.2"/><circle cx="9.2" cy="12" r="2.2"/><circle cx="13.2" cy="17" r="2.2"/>',
   undo:'<path d="M9.5 14.5 4 9l5.5-5.5"/><path d="M4 9h10.5a6 6 0 0 1 0 12H9"/>',
   back:'<path d="M15 4.5 7.5 12 15 19.5"/><path d="M7.5 12H21"/>',
+  swap:'<path d="M20 11.2a8 8 0 0 0-13.6-5.4L4 8.2"/><path d="M4 4.2v4h4"/><path d="M4 12.8a8 8 0 0 0 13.6 5.4L20 15.8"/><path d="M20 19.8v-4h-4"/>',
   chart:'<path d="M4 20V11M10 20V4M16 20v-6M2.5 20.5h19"/>',
   x:'<path d="M6 6l12 12M18 6 6 18"/>',
   dice:'<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><circle cx="8.6" cy="8.6" r="1.25" fill="currentColor" stroke="none"/><circle cx="15.4" cy="8.6" r="1.25" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="8.6" cy="15.4" r="1.25" fill="currentColor" stroke="none"/><circle cx="15.4" cy="15.4" r="1.25" fill="currentColor" stroke="none"/>',
@@ -741,6 +742,24 @@ function pick(segKey){
   if(!it)return {id:'empty-'+segKey,seg:segKey,diff:1,q:'مفيش أسئلة في الفقرة دي',a:'—',name:'—',answer:'—',clues:[],path:[],pool:[]};
   return serve(segKey,it);
 }
+/* --------------------------- تغيير السؤال -------------------------------- */
+function swapItem(){
+  if(!S||S.status!=='playing'||!S.seg||S.seg.phase!=='play')return;
+  const key=S.seg.key, d=S.seg.data;
+  if(!d||!d.item||d.item.noQ)return;
+  const old=d.item;
+  const fresh=(key==='dontmatch')?pickDontMatch():pick(key);
+  if(!fresh||fresh.noQ||!fresh.id||fresh.id===old.id){toast('مفيش بديل جاهز دلوقتي، جرّب تاني','#FFD400');return;}
+  d.item=fresh;
+  d.swapN=(d.swapN||0)+1;
+  if(key==='password')d.revealed=false;
+  if(key==='who'||key==='transfers'){d.shown=1;d.buzz=null;d.failed=[];d.done=false;}
+  if(key==='habd'){d.vals={};d.revealed=false;}
+  if(key==='acting'){d.revealed=false;d.outcome=null;}
+  if(key==='dontmatch')d.dmScores={};
+  saveMatch(); render();
+}
+
 /* ------------------------------ timer ----------------------------------- */
 const T={total:0,left:0,running:false,started:false,raf:0,last:0,onEnd:null,key:null};
 const RING=2*Math.PI*44;
@@ -843,7 +862,7 @@ function timerHTML(){
     '<div class="timer-num">0</div></div>';
 }
 function timerStamp(){
-  return S.seg.key+':'+S.segIndex+':'+S.seg.round+(S.seg.key==='bank'?':'+S.seg.data.turn:'');
+  return S.seg.key+':'+S.segIndex+':'+S.seg.round+(S.seg.key==='bank'?':'+S.seg.data.turn:'')+':'+((S.seg.data&&S.seg.data.swapN)||0);
 }
 function timerControls(){
   const cfg=SEG[S.seg.key];
@@ -859,6 +878,7 @@ function topbar(){
     '<button class="icon-btn" data-act="menu" aria-label="الإعدادات">'+ico('gear',20)+'</button>'+
     '<div class="tb-mid"><div class="tb-seg" style="color:'+cfg.acc+'">'+ico(S.seg.key,18)+'<span>'+cfg.name+'</span></div>'+
       '<div class="tb-round">جولة '+S.seg.round+' من '+cfg.rounds+' · فقرة '+(S.segIndex+1)+'/'+S.queue.length+'</div></div>'+
+    '<button class="icon-btn" data-act="swap" aria-label="غيّر السؤال أو اللاعب">'+ico('swap',19)+'</button>'+
     '<button class="icon-btn" data-act="undo" aria-label="تراجع عن آخر نقطة">'+ico('undo',19)+'</button>'+
     '<button class="icon-btn" data-act="back" aria-label="رجوع">'+ico('back',19)+'</button>'+
   '</div>'+scoreboardHTML()+'</div>';
@@ -1288,6 +1308,7 @@ document.addEventListener('click',function(e){
     case 't-toggle': if(T.running) tPause(); else tStart(); render(); break;
 
     case 'undo': undo(); break;
+    case 'swap': swapItem(); break;
     case 'start-match': newMatch(); break;
     case 'start-solo': newMatch(true); window.scrollTo(0,0); break;
     case 'new-match':
