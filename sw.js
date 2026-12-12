@@ -1,4 +1,4 @@
-const CACHE = 'masao-v13';
+const CACHE = 'masao-v14';
 // v13 syncs shared usage while retaining offline play.
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
