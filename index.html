@@ -429,7 +429,7 @@ function newMatch(){
 }
 function goBack(){
   if(!S||S.status!=='playing'){ return; }
-  if(S.seg.phase==='play'){ S.seg.phase='intro'; tPause(); saveMatch(); render(); return; }
+  if(S.seg.phase==='play'){ S.seg.resume=true; S.seg.phase='intro'; tPause(); saveMatch(); render(); return; }
   if(S.segIndex>0){ prevSegmentResult(); return; }
   if(confirm('نرجع للإعداد ونقفل المباراة دي؟ النقط اللي اتسجلت هتضيع.')){ clearMatch(); S=null; UI.sheet=null; render(); }
 }
@@ -471,9 +471,11 @@ function pickDontMatch(){
   return it;
 }
 function enterRound(){
-  const key=S.seg.key, prev=(S.seg.data&&S.seg.data.item&&!S.seg.data.item.noQ)?S.seg.data.item:null;
+  const key=S.seg.key;
+  const reuse=(S.seg.resume&&S.seg.data&&S.seg.data.item&&!S.seg.data.item.noQ)?S.seg.data.item:null;
+  S.seg.resume=false;
   const d=S.seg.data={};
-  const item=prev||((key==='dontmatch')?pickDontMatch():pick(key));
+  const item=reuse||((key==='dontmatch')?pickDontMatch():pick(key));
   d.item=item;
   if(key==='password'){ d.revealed=false; d.actor=actorFor(S.teams[(S.seg.round-1)%S.teams.length]); }
   if(key==='who'||key==='transfers'){ d.shown=1; d.buzz=null; d.failed=[]; d.done=false; }
