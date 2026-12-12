@@ -387,7 +387,7 @@ function clearMatch(){ try{ localStorage.removeItem(LS_MATCH); }catch(e){} }
 /* --------------- تتبّع السحب (خلفي بالكامل، مفيش واجهة ولا أرقام على الشاشة) --------------- */
 const SHEET_ID='1Kllxo6KTeV_zvoqyHgsfZ-5FgUZHKAF4Z9pNBF_cjAU';
 const SHEET_TABS={password:758353900,who:1878665855,transfers:1185401367,habd:958298349,bank:800592371,acting:1986909987,dontmatch:1159828946};
-const BANK_ENDPOINT=''; // Paste the tested Apps Script /exec URL before deploying.
+const USAGE_BACKEND={"url":"https://iuoashaxuqtzdlzetkkl.supabase.co","key":"sb_publishable_r0rB8KbhhArZVtx0BFyEUw_BAl3lsNE"}; // {url, key}: use only the Supabase publishable key.
 const LS_BANK_SYNC='fq.bank.sync.v1';
 const ID_RE=/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const USAGE={loaded:false,pending:[],shared:Object.create(null),remote:null,flight:null,lastRead:0};
@@ -464,36 +464,52 @@ async function syncCsvBank(){
   if(!validRemoteBank(items))throw Error('CSV bank validation');
   USAGE.remote=items; persistSync();return true;
 }
+async function syncSharedUsage(){
+  const {url,key}=USAGE_BACKEND;
+  const api=async(path,opts={})=>{
+    const res=await fetch(url+'/rest/v1/'+path,{...opts,credentials:'omit',cache:'no-store',
+      signal:AbortSignal.timeout(8000),headers:{apikey:key,...opts.headers}});
+    if(!res.ok)throw Error('Usage service unavailable');
+    return res.json();
+  };
+  const acknowledged=new Set();
+  // Snapshot: draws made while the requests are running remain queued.
+  const pending=USAGE.pending.slice();
+  for(let i=0;i<pending.length;i+=100){
+    const result=await api('rpc/record_quiz_draws',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({events:pending.slice(i,i+100)})});
+    if(!result.ok||!Array.isArray(result.ack)||!Array.isArray(result.ignored))throw Error('No usage acknowledgment');
+    for(const id of [...result.ack,...result.ignored])acknowledged.add(id);
+  }
+  const shared=Object.create(null);
+  let after='';
+  for(;;){
+    const filter=after?'&question_id=gt.'+encodeURIComponent(after):'';
+    const rows=await api('question_counts?select=question_id,count,last_used&order=question_id.asc&limit=500'+filter);
+    if(!Array.isArray(rows))throw Error('Invalid count response');
+    for(const r of rows){
+      if(!ID_RE.test(r.question_id)||!Number.isSafeInteger(Number(r.count))||Number(r.count)<0)throw Error('Invalid counter');
+      shared[r.question_id]={n:Number(r.count),last:Date.parse(r.last_used)||0};
+    }
+    if(rows.length<500)break;
+    const next=rows.at(-1).question_id;
+    if(next===after)throw Error('Invalid count cursor');after=next;
+  }
+  USAGE.shared=shared;
+  USAGE.pending=USAGE.pending.filter(e=>!acknowledged.has(e.event));
+  persistSync();return true;
+}
 async function syncBank(){
   if(DEMO||!navigator.onLine||location.protocol==='file:')return false;
   usageLoad();
   if(USAGE.flight)return USAGE.flight;
-  if(!BANK_ENDPOINT&&Date.now()-USAGE.lastRead<60000)return false;
-  USAGE.lastRead=Date.now();
-  USAGE.flight=(async()=>{
-    try {
-      if(!BANK_ENDPOINT)return await syncCsvBank();
-      const request=async(opts={})=>{
-        const res=await fetch(BANK_ENDPOINT,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(8000),...opts});
-        if(!res.ok)throw Error('sync');
-        const data=await res.json();if(!data.ok)throw Error('sync');return data;
-      };
-      // Reconcile first so the fetched global count already includes every acknowledged event.
-      while(USAGE.pending.length){
-        const events=USAGE.pending.slice(0,100);
-        const result=await request({method:'POST',body:JSON.stringify({events}),headers:{'Content-Type':'text/plain;charset=UTF-8'}});
-        const ack=new Set([...(result.ack||[]),...(result.ignored||[])]);
-        if(!events.every(x=>ack.has(x.event)))throw Error('missing acknowledgment');
-        USAGE.pending=USAGE.pending.filter(x=>!ack.has(x.event));
-        USAGE.shared=Object.assign(Object.create(null),result.usage);
-        persistSync();
-      }
-      const result=await request();
-      if(!validRemoteBank(result.items))throw Error('invalid bank');
-      USAGE.remote=result.items;USAGE.shared=Object.assign(Object.create(null),result.usage);persistSync();return true;
-    }catch(e){ if(BANK_ENDPOINT)try{return await syncCsvBank();}catch(e){} return false;}
-  })();
-  try{return await USAGE.flight;}finally{USAGE.flight=null;}
+  const readBank=Date.now()-USAGE.lastRead>=60000;
+  if(readBank)USAGE.lastRead=Date.now();
+  USAGE.flight=Promise.all([
+    readBank?syncCsvBank().catch(()=>false):false,
+    USAGE_BACKEND?syncSharedUsage().catch(()=>false):false
+  ]);
+  try{return (await USAGE.flight).some(Boolean);}finally{USAGE.flight=null;}
 }
 let syncDue;
 function usageNote(it){
@@ -501,7 +517,7 @@ function usageNote(it){
   usageLoad();
   USAGE.pending.push({event:drawEventId(),id:it.id,ts:Date.now()});
   persistSync();
-  if(BANK_ENDPOINT){clearTimeout(syncDue);syncDue=setTimeout(syncBank,500);}
+  if(USAGE_BACKEND){clearTimeout(syncDue);syncDue=setTimeout(syncBank,500);}
 }
 function weightedPick(pool){
   usageLoad();
