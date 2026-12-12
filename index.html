@@ -385,53 +385,136 @@ function saveMatch(){ try{ if(S) localStorage.setItem(LS_MATCH,JSON.stringify(S)
 function clearMatch(){ try{ localStorage.removeItem(LS_MATCH); }catch(e){} }
 
 /* --------------- تتبّع السحب (خلفي بالكامل، مفيش واجهة ولا أرقام على الشاشة) --------------- */
-const USAGE={log:[], seen:{}, loaded:false, map:null};
-const USAGE_KEEP_DAYS=180, USAGE_MAX=4000, USAGE_COOLDOWN=8*60*60*1000;
+const SHEET_ID='1Kllxo6KTeV_zvoqyHgsfZ-5FgUZHKAF4Z9pNBF_cjAU';
+const SHEET_TABS={password:758353900,who:1878665855,transfers:1185401367,habd:958298349,bank:800592371,acting:1986909987,dontmatch:1159828946};
+const BANK_ENDPOINT=''; // Paste the tested Apps Script /exec URL before deploying.
+const LS_BANK_SYNC='fq.bank.sync.v1';
+const ID_RE=/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+const USAGE={loaded:false,pending:[],shared:Object.create(null),remote:null,flight:null,lastRead:0};
 function usageLoad(){
-  if(USAGE.loaded) return;
+  if(USAGE.loaded)return;
   USAGE.loaded=true;
   try{
-    const r=localStorage.getItem(LS_USAGE);
-    const o=r?JSON.parse(r):null;
-    if(o&&Array.isArray(o.log)) USAGE.log=o.log.filter(x=>x&&x.id&&x.ts);
+    const data=JSON.parse(localStorage.getItem(LS_BANK_SYNC)||'null');
+    if(data){ USAGE.pending=Array.isArray(data.pending)?data.pending:[]; USAGE.shared=Object.assign(Object.create(null),data.shared); USAGE.remote=validRemoteBank(data.items)?data.items:null; }
+    else {
+      const old=JSON.parse(localStorage.getItem(LS_USAGE)||'null');
+      USAGE.pending=(old?.log||[]).filter(x=>ID_RE.test(x.id)).map(x=>({event:drawEventId(),id:x.id,ts:x.ts}));
+      persistSync();
+    }
   }catch(e){}
-  usageIndex();
 }
-function usageIndex(){
-  USAGE.seen={};
-  USAGE.log.forEach(x=>{
-    const u=USAGE.seen[x.id]||(USAGE.seen[x.id]={n:0,last:0});
-    u.n++; if(x.ts>u.last) u.last=x.ts;
-  });
+function drawEventId(){return globalThis.crypto?.randomUUID?.()||('e'+Date.now()+'-'+uid()+uid());}
+function persistSync(){
+  try {localStorage.setItem(LS_BANK_SYNC,JSON.stringify({pending:USAGE.pending,shared:USAGE.shared,items:USAGE.remote}));return true;}catch(e){return false;}
 }
-function usageSave(){
-  const cut=Date.now()-USAGE_KEEP_DAYS*86400000;
-  USAGE.log=USAGE.log.filter(x=>x.ts>=cut);
-  if(USAGE.log.length>USAGE_MAX) USAGE.log=USAGE.log.slice(USAGE.log.length-USAGE_MAX);
-  try{ localStorage.setItem(LS_USAGE,JSON.stringify({v:1,log:USAGE.log})); }catch(e){}
+function validRemoteBank(items){
+  if(!Array.isArray(items)||!items.length)return false;
+  const seen=new Set(), segs=new Set();
+  const list=v=>Array.isArray(v)&&v.length&&v.every(x=>typeof x==='string');
+  for(const it of items){
+    if(!it||typeof it.id!=='string'||!ID_RE.test(it.id)||seen.has(it.id)||!SEG_ORDER.includes(it.seg)||![1,2,3].includes(it.diff))return false;
+    if(it.seg==='password'&&(!it.name||!list(it.clubs)))return false;
+    if(it.seg==='who'&&(!it.answer||!list(it.clues)))return false;
+    if(it.seg==='transfers'&&(!it.answer||!list(it.path)))return false;
+    if(it.seg==='habd'&&(!it.q||!Number.isFinite(it.answer)))return false;
+    if(it.seg==='bank'&&(!it.q||!it.a))return false;
+    if(it.seg==='acting'&&!it.name)return false;
+    if(it.seg==='dontmatch'&&(!it.q||!list(it.pool)||!Number.isSafeInteger(it.width)||it.width<6))return false;
+    seen.add(it.id);segs.add(it.seg);
+  }
+  return segs.size===SEG_ORDER.length;
 }
-function usageNote(it,segKey){
-  if(!it||!it.id||it.noQ) return;
-  if(String(it.id).indexOf('empty-')===0) return;
+function parseSheetCsv(text,seg){
+  const rows=[];let row=[],value='',quoted=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(c==='"'){
+      if(quoted&&text[i+1]==='"'){value+='"';i++;}
+      else if(quoted||value==='')quoted=!quoted;
+      else value+=c;
+    }else if(!quoted&&(c===','||c==='\n'||c==='\r')){
+      row.push(value);value='';
+      if(c!==','){rows.push(row);row=[];if(c==='\r'&&text[i+1]==='\n')i++;}
+    }else value+=c;
+  }
+  if(quoted)throw Error('Malformed CSV');
+  if(row.length||value){row.push(value);rows.push(row);}
+  const keys={password:'name country clubs number pos',who:'answer clues fact',transfers:'answer path fact',habd:'q answer unit fact',bank:'q a alts',acting:'name hint',dontmatch:'q pool width'};
+  const list=new Set(['clubs','clues','path','alts','pool']);
+  const headers=(rows.shift()||[]).map(x=>x.replace(/^\uFEFF/,'').trim());
+  const fields=['id','diff','vol','checked',...keys[seg].split(' ')];
+  if(fields.some(k=>!headers.includes(k)))throw Error('Invalid tab headers');
+  return rows.map(r=>{
+    const obj={seg};
+    for(const k of fields){const v=String(r[headers.indexOf(k)]||'').trim();obj[k]=list.has(k)?v.split('|').map(x=>x.trim()).filter(Boolean):v;}
+    obj.diff=Number(obj.diff);
+    if(seg==='habd')obj.answer=obj.answer===''?NaN:Number(obj.answer);
+    if(seg==='dontmatch')obj.width=Number(obj.width);
+    return obj;
+  }).filter(x=>x.id);
+}
+async function syncCsvBank(){
+  const items=(await Promise.all(SEG_ORDER.map(async seg=>{
+    const url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid='+SHEET_TABS[seg];
+    const response=await fetch(url,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(6500)});
+    if(!response.ok)throw Error('CSV unavailable');
+    return parseSheetCsv(await response.text(),seg);
+  }))).flat();
+  if(!validRemoteBank(items))throw Error('CSV bank validation');
+  USAGE.remote=items; persistSync();return true;
+}
+async function syncBank(){
+  if(DEMO||!navigator.onLine||location.protocol==='file:')return false;
   usageLoad();
-  USAGE.log.push({id:it.id,ts:Date.now(),seg:segKey||it.seg||'',m:(S&&S.id)||''});
-  usageIndex(); usageSave();
+  if(USAGE.flight)return USAGE.flight;
+  if(!BANK_ENDPOINT&&Date.now()-USAGE.lastRead<60000)return false;
+  USAGE.lastRead=Date.now();
+  USAGE.flight=(async()=>{
+    try {
+      if(!BANK_ENDPOINT)return await syncCsvBank();
+      const request=async(opts={})=>{
+        const res=await fetch(BANK_ENDPOINT,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(8000),...opts});
+        if(!res.ok)throw Error('sync');
+        const data=await res.json();if(!data.ok)throw Error('sync');return data;
+      };
+      // Reconcile first so the fetched global count already includes every acknowledged event.
+      while(USAGE.pending.length){
+        const events=USAGE.pending.slice(0,100);
+        const result=await request({method:'POST',body:JSON.stringify({events}),headers:{'Content-Type':'text/plain;charset=UTF-8'}});
+        const ack=new Set([...(result.ack||[]),...(result.ignored||[])]);
+        if(!events.every(x=>ack.has(x.event)))throw Error('missing acknowledgment');
+        USAGE.pending=USAGE.pending.filter(x=>!ack.has(x.event));
+        USAGE.shared=Object.assign(Object.create(null),result.usage);
+        persistSync();
+      }
+      const result=await request();
+      if(!validRemoteBank(result.items))throw Error('invalid bank');
+      USAGE.remote=result.items;USAGE.shared=Object.assign(Object.create(null),result.usage);persistSync();return true;
+    }catch(e){ if(BANK_ENDPOINT)try{return await syncCsvBank();}catch(e){} return false;}
+  })();
+  try{return await USAGE.flight;}finally{USAGE.flight=null;}
 }
-function usageWeight(id){
+let syncDue;
+function usageNote(it){
+  if(DEMO||!it||!it.id||it.noQ||it.id.startsWith('empty-'))return;
   usageLoad();
-  const u=USAGE.seen[id];
-  if(!u) return 8;
-  if(Date.now()-(u.last||0)<USAGE_COOLDOWN) return 0.04;
-  return 1/(1+u.n*1.2);
+  USAGE.pending.push({event:drawEventId(),id:it.id,ts:Date.now()});
+  persistSync();
+  if(BANK_ENDPOINT){clearTimeout(syncDue);syncDue=setTimeout(syncBank,500);}
 }
 function weightedPick(pool){
-  if(!pool.length) return null;
-  const w=pool.map(i=>usageWeight(i.id));
-  const tot=w.reduce((a,b)=>a+b,0);
-  if(!(tot>0)) return pool[Math.floor(Math.random()*pool.length)];
-  let r=Math.random()*tot;
-  for(let i=0;i<pool.length;i++){ r-=w[i]; if(r<=0) return pool[i]; }
-  return pool[pool.length-1];
+  usageLoad();
+  const pending=Object.create(null);
+  for(const e of USAGE.pending){const u=pending[e.id]||(pending[e.id]={n:0,last:0});u.n++;u.last=Math.max(u.last,e.ts);}
+  let least=Infinity, oldest=Infinity, shortlist=[];
+  for(const it of pool){
+    const shared=USAGE.shared[it.id], local=pending[it.id];
+    const n=(shared?.n||0)+(local?.n||0),last=Math.max(shared?.last||0,local?.last||0);
+    if(n<least||(n===least&&last<oldest)){least=n;oldest=last;shortlist=[];}
+    if(n===least&&last===oldest)shortlist.push(it);
+  }
+  return shortlist[Math.floor(Math.random()*shortlist.length)]||null;
 }
 
 function buildTeams(n,players,names){
@@ -487,21 +570,9 @@ function actorFor(t){
 }
 function dmWriters(){ return S.teams.reduce((a,t)=>a+(t.players?t.players.length:0),0); }
 function pickDontMatch(){
-  const writers=dmWriters(), need=writers+2;
-  const fits=i=>((i.width!=null?i.width:(i.pool||[]).length)>=need);
-  let pool=bankItems('dontmatch').filter(i=>fits(i)&&(S.used.dontmatch||[]).indexOf(i.id)<0);
-  if(!pool.length){
-    S.used.dontmatch=[];
-    pool=bankItems('dontmatch').filter(fits);
-  }
+  const pool=eligiblePool('dontmatch',i=>i.width>=dmWriters()+2);
   if(!pool.length) return {id:'dm-none',seg:'dontmatch',diff:1,q:'',pool:[],width:0,noQ:true};
-  const want={easy:1,medium:2,hard:3}[ST.difficulty];
-  if(want){ const f=pool.filter(i=>i.diff===want); if(f.length) pool=f; }
-  const it=weightedPick(pool);
-  S.used.dontmatch=(S.used.dontmatch||[]).concat(it.id);
-  usageNote(it,'dontmatch');
-  saveMatch();
-  return it;
+  return recordDraw('dontmatch',pool);
 }
 function enterRound(){
   const key=S.seg.key;
@@ -600,25 +671,28 @@ function undo(){
 
 /* --------------------------- question bank ------------------------------- */
 function bankItems(segKey){
-  const custom=loadCustomBank();
-  const all=BANK.items.concat(custom.items||[]);
-  return all.filter(i=>i.seg===segKey);
+  usageLoad();return (USAGE.remote||BANK.items).filter(i=>i.seg===segKey);
 }
-function loadCustomBank(){
-  try{ const r=localStorage.getItem(LS_BANK); return r?JSON.parse(r):{items:[]}; }catch(e){ return {items:[]}; }
-}
-function pick(segKey){
-  const used=S.used[segKey]||[];
-  let pool=bankItems(segKey).filter(i=>used.indexOf(i.id)<0);
-  if(!pool.length){ S.used[segKey]=[]; S.exhausted[segKey]=true; pool=bankItems(segKey).slice(); }
+function eligiblePool(segKey,fits=()=>true){
+  let pool=bankItems(segKey).filter(fits);
   const want={easy:1,medium:2,hard:3}[ST.difficulty];
-  if(want){ const f=pool.filter(i=>i.diff===want); if(f.length) pool=f; }
-  if(!pool.length) return {id:'empty-'+segKey,seg:segKey,diff:1,q:'مفيش أسئلة في الفقرة دي',a:'—',name:'—',answer:'—',clues:[],path:[],pool:[]};
+  if(want){const filtered=pool.filter(i=>i.diff===want);if(filtered.length)pool=filtered;}
+  return pool;
+}
+function recordDraw(segKey,eligible){
+  const used=S.used[segKey]||[];
+  let pool=eligible.filter(i=>!used.includes(i.id));
+  if(!pool.length){S.used[segKey]=[];S.exhausted[segKey]=true;pool=eligible;}
   const it=weightedPick(pool);
   S.used[segKey]=(S.used[segKey]||[]).concat(it.id);
-  usageNote(it,segKey);
+  usageNote(it);
   saveMatch();
   return it;
+}
+function pick(segKey){
+  const pool=eligiblePool(segKey);
+  if(!pool.length)return {id:'empty-'+segKey,seg:segKey,diff:1,q:'مفيش أسئلة في الفقرة دي',a:'—',name:'—',answer:'—',clues:[],path:[],pool:[]};
+  return recordDraw(segKey,pool);
 }
 
 /* ------------------------------ timer ----------------------------------- */
@@ -898,7 +972,7 @@ function playPassword(){
         '<span class="chip bad">✕ الاسم</span>'+
         '<span class="chip bad">✕ أنديته: '+esc((it.clubs||[]).join('، '))+'</span>'+
         '<span class="chip bad">✕ بلده: '+esc(it.country||'')+'</span>'+
-        (it.number?'<span class="chip bad">✕ قميصه: '+it.number+'</span>':'')+
+        (it.number?'<span class="chip bad">✕ قميصه: '+esc(it.number)+'</span>':'')+
       '</div>'+
       (it.pos?'<div class="tiny muted">مركزه: '+esc(it.pos)+'</div>':'')+
     '</div>'+
@@ -1389,6 +1463,7 @@ function demoBoot(key){
   setTimeout(()=>{ if(T.total){ T.running=false; } },0);
 }
 boot();
+if(!DEMO){syncBank();window.addEventListener('online',syncBank);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBank();});}
 
 </script>
 <script>
