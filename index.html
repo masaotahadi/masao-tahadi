@@ -373,11 +373,11 @@ function ico(k,size){ return '<svg class="ico" width="'+(size||20)+'" height="'+
 
 const SEG_ORDER = ['password','who','transfers','habd','auction','bank','acting','dontmatch'];
 // ترتيب القايمة: كل الفقرات تحت بعض، وآخرهم مزاد ودونت ماتش (برّه الماتش افتراضيًا)
-const LIST_ORDER = ['password','who','transfers','habd','bank','acting','auction','dontmatch'];
-const BASE_ON = ['password','who','transfers','habd','bank','acting'];
+const LIST_ORDER = ['password','transfers','habd','bank','acting','who','auction','dontmatch'];
+const BASE_ON = ['password','transfers','habd','bank','acting'];
 const MAX_QUEUE = 20;
 const COLORS = ['#00E676','#FF2E63','#22D3EE','#FFD400','#A78BFA','#FF7A00'];
-const LS_SETTINGS='fq.settings.v4', LS_SETTINGS_V2='fq.settings.v2', LS_SETTINGS_V3='fq.settings.v3', LS_MATCH='fq.match.v2', LS_BANK='fq.bank.v2';
+const LS_SETTINGS='fq.settings.v5', LS_SETTINGS_V2='fq.settings.v2', LS_SETTINGS_V3='fq.settings.v3', LS_SETTINGS_V4='fq.settings.v4', LS_MATCH='fq.match.v2', LS_BANK='fq.bank.v2';
 const LS_USAGE='fq.usage.v1';
 const DEMO = new URLSearchParams(location.search).get('demo');
 const STILL = new URLSearchParams(location.search).has('still');
@@ -427,7 +427,7 @@ function loadSettings(){
       return;
     }
     // ترحيل من النسخة القديمة: ناخد الفرق والمؤقتات، وقايمة الفقرات تبدأ من الافتراضي الجديد
-    const old=localStorage.getItem(LS_SETTINGS_V3)||localStorage.getItem(LS_SETTINGS_V2);
+    const old=localStorage.getItem(LS_SETTINGS_V4)||localStorage.getItem(LS_SETTINGS_V3)||localStorage.getItem(LS_SETTINGS_V2);
     if(old){
       const v=JSON.parse(old)||{};
       ST=defaults();

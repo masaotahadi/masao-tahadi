@@ -1,5 +1,5 @@
-const CACHE = 'masao-v21';
-// v21: one فقرات list, مزاد and دونت ماتش start out of the match and one tap puts them in.
+const CACHE = 'masao-v22';
+// v22: default five are باسورد، انتقالات، اهبد صح، بنك، تمثيل; مين اللاعب joins مزاد and دونت ماتش out of the match.
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
