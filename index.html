@@ -829,6 +829,7 @@ function takeQueued(segKey,fits=()=>true){
   const keep=[];
   for(const it of q){
     if(used.has(it.id))continue;
+    if(swapCount(it.id,it)>=SWAP_LIMIT)continue;
     if(!found&&fits(it)){found=it;continue;}
     keep.push(it);
   }

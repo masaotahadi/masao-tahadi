@@ -1,5 +1,5 @@
-const CACHE = 'masao-v23';
-// v23: a question retires after 10 swap-outs, counted in the shared bank store.
+const CACHE = 'masao-v24';
+// v24: swap-out retirement also skips a retired question already sitting in the local queue.
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
