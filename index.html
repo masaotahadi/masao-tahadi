@@ -453,14 +453,18 @@ const USAGE_BACKEND={"url":"https://iuoashaxuqtzdlzetkkl.supabase.co","key":"sb_
 const LS_BANK_SYNC='fq.bank.sync.v1';
 const ID_RE=/^[^\x00-\x1F\x7F]{1,120}$/;
 const BATCH_N=10, CACHE_CAP=350;
-const USAGE={loaded:false,pending:[],shared:Object.create(null),flight:null};
+// سؤال بيتشال من البنك لما الحكم يغيّره SWAP_LIMIT مرة (رقم واحد، غيّره هنا وبس)
+const SWAP_LIMIT=10;
+const USAGE={loaded:false,pending:[],shared:Object.create(null),flight:null,swaps:Object.create(null),swapPending:[]};
 const QB={queue:Object.create(null),busy:Object.create(null),cache:Object.create(null)};
 function usageLoad(){
   if(USAGE.loaded)return;
   USAGE.loaded=true;
   try{
     const data=JSON.parse(localStorage.getItem(LS_BANK_SYNC)||'null');
-    if(data){ USAGE.pending=Array.isArray(data.pending)?data.pending:[]; USAGE.shared=Object.assign(Object.create(null),data.shared||{}); }
+    if(data){ USAGE.pending=Array.isArray(data.pending)?data.pending:[]; USAGE.shared=Object.assign(Object.create(null),data.shared||{});
+      USAGE.swaps=Object.assign(Object.create(null),data.swaps||{});
+      USAGE.swapPending=Array.isArray(data.swapPending)?data.swapPending:[]; }
     else {
       const old=JSON.parse(localStorage.getItem(LS_USAGE)||'null');
       USAGE.pending=(old?.log||[]).filter(x=>ID_RE.test(x.id)).map(x=>({event:drawEventId(),id:x.id,ts:x.ts}));
@@ -470,7 +474,7 @@ function usageLoad(){
 }
 function drawEventId(){return globalThis.crypto?.randomUUID?.()||('e'+Date.now()+'-'+uid()+uid());}
 function persistSync(){
-  try {localStorage.setItem(LS_BANK_SYNC,JSON.stringify({pending:USAGE.pending,shared:USAGE.shared}));return true;}catch(e){return false;}
+  try {localStorage.setItem(LS_BANK_SYNC,JSON.stringify({pending:USAGE.pending,shared:USAGE.shared,swaps:USAGE.swaps,swapPending:USAGE.swapPending}));return true;}catch(e){return false;}
 }
 function bankCache(job){
   return new Promise((resolve,reject)=>{
@@ -498,7 +502,7 @@ function validItem(it,seg){
 function rowToItem(row){
   if(!row||typeof row.segment!=='string')return null;
   const payload=(row.payload&&typeof row.payload==='object')?row.payload:{};
-  const it=Object.assign({},payload,{id:row.id,seg:row.segment,diff:Number(row.difficulty)||2,width:Number(row.width)||0,used:Number(row.times_used)||0});
+  const it=Object.assign({},payload,{id:row.id,seg:row.segment,diff:Number(row.difficulty)||2,width:Number(row.width)||0,used:Number(row.times_used)||0,swaps:Number(row.swaps)||0});
   return validItem(it,row.segment)?it:null;
 }
 function trimCache(seg){
@@ -533,7 +537,7 @@ async function refill(seg){
     for(const it of (QB.queue[seg]||[]))excluded.add(it.id);
     const res=await fetch(url+'/rest/v1/rpc/next_quiz_questions',{method:'POST',credentials:'omit',cache:'no-store',
       signal:AbortSignal.timeout(6000),headers:{apikey:key,'Content-Type':'application/json'},
-      body:JSON.stringify({s:seg,d:want,w:w,excluded:[...excluded].slice(0,3000),n:BATCH_N*2})});
+      body:JSON.stringify({s:seg,d:want,w:w,excluded:[...excluded].slice(0,3000),n:BATCH_N*2,l:SWAP_LIMIT})});
     if(!res.ok)throw Error('bank unavailable');
     const rows=await res.json();
     if(!Array.isArray(rows))throw Error('bank invalid');
@@ -594,6 +598,43 @@ function usageNote(it){
   USAGE.pending.push({event:drawEventId(),id:it.id,ts:Date.now()});
   persistSync();
   if(USAGE_BACKEND){clearTimeout(syncDue);syncDue=setTimeout(flushPending,500);}
+}
+function swapCount(id,it){ return Math.max(USAGE.swaps[id]||0,(it&&it.swaps)||0); }
+function noteSwap(it){
+  if(DEMO||!it||!it.id||it.noQ||it.id.startsWith('empty-'))return;
+  usageLoad();
+  USAGE.swaps[it.id]=(USAGE.swaps[it.id]||0)+1;
+  USAGE.swapPending.push({event:drawEventId(),id:it.id,ts:Date.now()});
+  persistSync();
+  clearTimeout(swapDue); swapDue=setTimeout(flushSwaps,500);
+}
+let swapDue=0, flushingSwaps=false;
+async function flushSwaps(){
+  const {url,key}=USAGE_BACKEND;
+  if(DEMO||!url||!key||!navigator.onLine||location.protocol==='file:')return false;
+  if(flushingSwaps)return false;
+  usageLoad();
+  if(!USAGE.swapPending.length)return true;
+  flushingSwaps=true;
+  try{
+    const acknowledged=new Set();
+    const pending=USAGE.swapPending.slice();
+    for(let i=0;i<pending.length;i+=100){
+      const batch=pending.slice(i,i+100);
+      const res=await fetch(url+'/rest/v1/rpc/record_quiz_swaps',{method:'POST',credentials:'omit',cache:'no-store',
+        signal:AbortSignal.timeout(8000),headers:{apikey:key,'Content-Type':'application/json'},
+        body:JSON.stringify({events:batch})});
+      if(!res.ok)throw Error('swap service unavailable');
+      const result=await res.json();
+      if(!result||!result.ok||!Array.isArray(result.ack)||!Array.isArray(result.ignored))throw Error('no ack');
+      for(const id of [...result.ack,...result.ignored])acknowledged.add(id);
+      for(const e of batch)acknowledged.add(e.event);
+    }
+    USAGE.swapPending=USAGE.swapPending.filter(e=>!acknowledged.has(e.event));
+    persistSync();
+    return true;
+  }catch(e){return false;}
+  finally{flushingSwaps=false;}
 }
 function weightedPick(pool){
   usageLoad();
@@ -768,7 +809,9 @@ function undo(){
 function offlinePool(segKey){
   usageLoad();
   const seen=new Set(),out=[];
-  const push=arr=>{for(const it of (arr||[])){if(!it||seen.has(it.id)||it.seg!==segKey||!validItem(it,segKey))continue;seen.add(it.id);out.push(it);}};
+  const push=arr=>{for(const it of (arr||[])){if(!it||seen.has(it.id)||it.seg!==segKey||!validItem(it,segKey))continue;
+    if(swapCount(it.id,it)>=SWAP_LIMIT)continue;   // الحكم رفضه SWAP_LIMIT مرة
+    seen.add(it.id);out.push(it);}};
   push(QB.queue[segKey]);push(QB.cache[segKey]);push(BANK.items);
   return out;
 }
@@ -824,6 +867,7 @@ function swapItem(){
   const old=d.item;
   const fresh=(key==='dontmatch')?pickDontMatch():pick(key);
   if(!fresh||fresh.noQ||!fresh.id||fresh.id===old.id){toast('مفيش بديل جاهز دلوقتي، جرّب تاني','#FFD400');return;}
+  noteSwap(old);
   d.item=fresh;
   d.swapN=(d.swapN||0)+1;
   if(key==='password')d.revealed=false;
@@ -1748,7 +1792,7 @@ function demoBoot(key){
   setTimeout(()=>{ if(T.total){ T.running=false; } },0);
 }
 boot();
-if(!DEMO){usageLoad();loadCachedBank().then(prefetchAll).catch(prefetchAll);flushPending();window.addEventListener('online',()=>{flushPending();prefetchAll();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){flushPending();for(const s of SEG_ORDER)ensure(s);}});}
+if(!DEMO){usageLoad();loadCachedBank().then(prefetchAll).catch(prefetchAll);flushPending();flushSwaps();window.addEventListener('online',()=>{flushPending();flushSwaps();prefetchAll();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){flushPending();for(const s of SEG_ORDER)ensure(s);}});}
 
 </script>
 </body>

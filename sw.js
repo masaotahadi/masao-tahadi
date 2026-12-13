@@ -1,5 +1,5 @@
-const CACHE = 'masao-v22';
-// v22: default five are باسورد، انتقالات، اهبد صح، بنك، تمثيل; مين اللاعب joins مزاد and دونت ماتش out of the match.
+const CACHE = 'masao-v23';
+// v23: a question retires after 10 swap-outs, counted in the shared bank store.
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
