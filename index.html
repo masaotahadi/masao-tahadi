@@ -274,6 +274,17 @@ table.board td.n{text-align:center;font-variant-numeric:tabular-nums}
 .dm-scores .stepper button:disabled{opacity:.35}
 #solo-error{color:#FFE879;font-size:13px}
 #solo-error:empty{display:none}
+/* ---------- قايمة الفقرات ---------- */
+.seg-main{display:flex;align-items:center;gap:8px;flex:1;min-width:0;background:none;border:0;color:inherit;
+  font-family:inherit;padding:0;text-align:start;cursor:pointer}
+.seg-state{display:flex;align-items:center;gap:6px;flex:none}
+.state-chip{font-size:10.5px;font-weight:900;padding:4px 8px;border-radius:99px;white-space:nowrap}
+.state-chip.in{background:rgba(0,230,118,.16);color:#8CFFC2;border:1px solid rgba(0,230,118,.42)}
+.state-chip.out{background:rgba(255,255,255,.05);color:#8C93B0;border:1px solid rgba(255,255,255,.13)}
+.seg-row.off{opacity:.6;border-style:dashed;background:rgba(255,255,255,.015)}
+.seg-row.off .seg-nm b{color:#A9B4CE}
+.seg-row.off .seg-ic{filter:grayscale(.5)}
+.seg-row.off .switch{background:rgba(255,255,255,.1)}
 /* ---------- مزاد ---------- */
 .bidcard{text-align:center;padding:12px 14px;border-radius:22px;background:linear-gradient(165deg,rgba(56,189,248,.18),rgba(56,189,248,.04));
   border:1px solid rgba(56,189,248,.38)}
@@ -361,10 +372,12 @@ const ICONS={
 function ico(k,size){ return '<svg class="ico" width="'+(size||20)+'" height="'+(size||20)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[k]||'')+'</svg>'; }
 
 const SEG_ORDER = ['password','who','transfers','habd','auction','bank','acting','dontmatch'];
-const DEFAULT_QUEUE = ['password','who','transfers','habd','bank'];
+// ترتيب القايمة: كل الفقرات تحت بعض، وآخرهم مزاد ودونت ماتش (برّه الماتش افتراضيًا)
+const LIST_ORDER = ['password','who','transfers','habd','bank','acting','auction','dontmatch'];
+const BASE_ON = ['password','who','transfers','habd','bank','acting'];
 const MAX_QUEUE = 20;
 const COLORS = ['#00E676','#FF2E63','#22D3EE','#FFD400','#A78BFA','#FF7A00'];
-const LS_SETTINGS='fq.settings.v3', LS_SETTINGS_V2='fq.settings.v2', LS_MATCH='fq.match.v2', LS_BANK='fq.bank.v2';
+const LS_SETTINGS='fq.settings.v4', LS_SETTINGS_V2='fq.settings.v2', LS_SETTINGS_V3='fq.settings.v3', LS_MATCH='fq.match.v2', LS_BANK='fq.bank.v2';
 const LS_USAGE='fq.usage.v1';
 const DEMO = new URLSearchParams(location.search).get('demo');
 const STILL = new URLSearchParams(location.search).has('still');
@@ -378,16 +391,23 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const OLD_NAMES=['ولاد الحتة','عيال السطوح','العتاولة','الترابيزة','قهوة النص','كشري باللحمة'];
 const DEFAULT_NAMES=['نجوم الحارة','ملوك الناصية','فرقة الماتش','أبطال البلكونة','كباتن القهوة','ولاد الملعب'];
 const MAX_SOLO_REPEATS=9999;
-function cleanQueue(a){
-  const out=(Array.isArray(a)?a:[]).filter(k=>SEG_ORDER.includes(k)).slice(0,MAX_QUEUE);
-  return out.length?out:DEFAULT_QUEUE.slice();
+function defaultList(){ return LIST_ORDER.map(k=>({k,on:BASE_ON.indexOf(k)>=0})); }
+function cleanList(a){
+  const out=[];
+  (Array.isArray(a)?a:[]).forEach(e=>{
+    const k=(typeof e==='string')?e:(e&&e.k);
+    if(!SEG_ORDER.includes(k)) return;
+    out.push({k,on:(e&&typeof e==='object')?(e.on!==false):true});
+  });
+  return out.length?out.slice(0,MAX_QUEUE):defaultList();
 }
+function listQueue(){ return ST.list.filter(e=>e.on).map(e=>e.k); }
 function defaults(){
   const timers={}, points={};
   SEG_ORDER.forEach(k=>{timers[k]=SEG[k].defTimer; points[k]=SEG[k].defPoints;});
   return {
     teamCount:2, playersPerTeam:2, teamNames:DEFAULT_NAMES.slice(),
-    queue:DEFAULT_QUEUE.slice(),
+    list:defaultList(),
     order:SEG_ORDER.slice(), enabled:{password:true,who:true,transfers:true,habd:true,auction:true,bank:true,acting:true,dontmatch:true},
     segCount:5, soloSeg:'password', soloCount:1, soloCustom:'', timers, tally:'points',
     difficulty:'medium', steal:true, sound:true
@@ -402,12 +422,12 @@ function loadSettings(){
       delete ST.scoreboard;
       if(Array.isArray(o.teamNames)&&o.teamNames.length===OLD_NAMES.length&&OLD_NAMES.every((x,i)=>x===o.teamNames[i])) ST.teamNames=DEFAULT_NAMES.slice();
       ST.timers=Object.assign(defaults().timers,o.timers||{});
-      ST.queue=cleanQueue(o.queue);
+      ST.list=cleanList(o.list);
       saveSettings();
       return;
     }
-    // ترحيل من النسخة القديمة: ناخد الفرق والمؤقتات، والفقرات تبدأ من الافتراضي (5)
-    const old=localStorage.getItem(LS_SETTINGS_V2);
+    // ترحيل من النسخة القديمة: ناخد الفرق والمؤقتات، وقايمة الفقرات تبدأ من الافتراضي الجديد
+    const old=localStorage.getItem(LS_SETTINGS_V3)||localStorage.getItem(LS_SETTINGS_V2);
     if(old){
       const v=JSON.parse(old)||{};
       ST=defaults();
@@ -607,7 +627,7 @@ function newMatch(solo=false){
     const error=document.getElementById('solo-error'); if(error) error.textContent='اكتب عدد من 1 لـ '+MAX_SOLO_REPEATS+' مرة.';
     return;
   }
-  const q=solo?Array(repeat).fill(key):cleanQueue(ST.queue);
+  const q=solo?Array(repeat).fill(key):listQueue();
   if(!q.length) q.push('password');
   S={ id:uid(), createdAt:Date.now(), status:'playing',
       teams:buildTeams(ST.teamCount,ST.playersPerTeam,ST.teamNames),
@@ -957,7 +977,7 @@ function viewSetup(){
 function soloPicker(){
   return '<div class="sec-title">العب فقرة لوحدها</div><div class="card solo-picker">'+
     '<label class="team-label" for="solo-seg">اختار الفقرة</label><select id="solo-seg" data-set="solo-seg">'+
-    SEG_ORDER.map(k=>'<option value="'+k+'" '+(k===ST.soloSeg?'selected':'')+'>'+SEG[k].name+'</option>').join('')+
+    LIST_ORDER.map(k=>'<option value="'+k+'" '+(k===ST.soloSeg?'selected':'')+'>'+SEG[k].name+'</option>').join('')+
     '</select><label class="team-label" for="solo-count">تلعبها كام مرة؟</label><select id="solo-count" data-set="solo-count">'+
     ['مرة واحدة','مرتين','3 مرات'].map((n,i)=>'<option value="'+(i+1)+'" '+(Number(ST.soloCount)===i+1?'selected':'')+'>'+n+'</option>').join('')+
     '<option value="custom" '+(ST.soloCount==='custom'?'selected':'')+'>عدد تاني</option></select>'+
@@ -965,16 +985,23 @@ function soloPicker(){
     '<div class="tiny muted">كل مرة 5 جولات. لو خلصت الأسئلة المتاحة، السحب يلف عليها تاني.</div>'+
     '<button class="btn sm" data-act="start-solo">العب الفقرة</button></div>';
 }
-function queueRow(k,i){
-  const cfg=SEG[k], n=ST.queue.length;
-  return '<div id="q-'+i+'" class="seg-row" style="--c:'+cfg.acc+'">'+
-    '<div class="seg-ic" style="color:'+cfg.acc+'">'+ico(k,20)+'</div>'+
-    '<div class="seg-nm"><b>'+(i+1)+'. '+cfg.name+'</b><i>'+cfg.short+'</i></div>'+
-    (cfg.untimed?'':'<div class="mini"><span>ث</span><input type="number" inputmode="numeric" value="'+ST.timers[k]+'" data-set="timer" data-k="'+k+'"></div>')+
+function queueRow(entry,i){
+  const k=entry.k, cfg=SEG[k], on=entry.on, n=ST.list.length;
+  const pos=on?(ST.list.slice(0,i).filter(e=>e.on).length+1):0;
+  return '<div id="q-'+i+'" class="seg-row '+(on?'':'off')+'" style="--c:'+cfg.acc+'">'+
+    '<button class="seg-main" data-act="q-toggle" data-i="'+i+'">'+
+      '<div class="seg-ic" style="color:'+cfg.acc+'">'+ico(k,20)+'</div>'+
+      '<div class="seg-nm"><b>'+(pos?pos+'. ':'')+cfg.name+'</b><i>'+cfg.short+'</i></div>'+
+    '</button>'+
+    '<div class="seg-state">'+
+      '<span class="state-chip '+(on?'in':'out')+'">'+(on?'داخل الماتش':'برّه الماتش')+'</span>'+
+      '<button class="switch '+(on?'on':'')+'" data-act="q-toggle" data-i="'+i+'" aria-label="'+(on?'شيلها من الماتش':'دخّلها الماتش')+'"></button>'+
+    '</div>'+
     '<div class="seg-ctl">'+
+      (cfg.untimed?'':'<div class="mini"><span>ث</span><input type="number" inputmode="numeric" value="'+ST.timers[k]+'" data-set="timer" data-k="'+k+'"></div>')+
+      '<div class="spacer"></div>'+
       '<button class="arrow" data-act="q-move" data-i="'+i+'" data-dir="-1" '+(i<=0?'disabled':'')+'>▲</button>'+
       '<button class="arrow" data-act="q-move" data-i="'+i+'" data-dir="1" '+(i>=n-1?'disabled':'')+'>▼</button>'+
-      '<div class="spacer"></div>'+
       '<button class="arrow q-del" data-act="q-del" data-i="'+i+'" '+(n<=1?'disabled':'')+'>✕ شيل</button>'+
     '</div></div>';
 }
@@ -997,10 +1024,10 @@ function settingsFormHTML(){
   '</div>'+
   '<div class="sec-title">فقرات المباراة</div>'+
   '<div class="card">'+
-    '<div class="field"><div><label>المباراة فيها <span class="num">'+ST.queue.length+'</span> فقرات</label><div class="hint">الافتراضي 5، وزوّد براحتك — ينفع تكرر نفس الفقرة</div></div></div>'+
-    '<div style="margin-top:6px">'+ST.queue.map(queueRow).join('')+'</div>'+
-    '<div class="tiny muted" style="margin:12px 2px 6px">زوّد فقرة في الآخر</div>'+
-    '<div class="addchips">'+SEG_ORDER.map(k=>'<button class="chip tap addchip" data-act="q-add" data-k="'+k+'" '+(ST.queue.length>=MAX_QUEUE?'disabled':'')+'><span style="color:'+SEG[k].acc+';font-weight:900">+</span> '+SEG[k].name+'</button>').join('')+'</div>'+
+    '<div class="field"><div><label>المباراة فيها <span class="num" id="qcount">'+listQueue().length+'</span> فقرات</label><div class="hint">دوس على أي فقرة تدخل أو تخرج من الماتش</div></div></div>'+
+    '<div style="margin-top:6px">'+ST.list.map(queueRow).join('')+'</div>'+
+    '<div class="tiny muted" style="margin:12px 2px 6px">ضيف فقرة زيادة للماتش</div>'+
+    '<div class="addchips">'+LIST_ORDER.map(k=>'<button class="chip tap addchip" data-act="q-add" data-k="'+k+'" '+(ST.list.length>=MAX_QUEUE?'disabled':'')+'><span style="color:'+SEG[k].acc+';font-weight:900">+</span> '+SEG[k].name+'</button>').join('')+'</div>'+
     '<div class="tiny muted" style="margin-top:8px">الترتيب من فوق لتحت. ث = ثواني المؤقت.</div>'+
   '</div>'+
   '<div class="sec-title">حساب المباراة</div>'+
@@ -1454,23 +1481,34 @@ document.addEventListener('click',function(e){
       if(f==='playersPerTeam'){ ST.playersPerTeam=clamp(ST.playersPerTeam+dd,1,8); syncPlayers(); }
       saveSettings(); render(); break;
     }
+    case 'q-toggle': {
+      const i=Number(el.dataset.i), e=ST.list[i];
+      if(!e) break;
+      e.on=!e.on;
+      saveSettings(); rebuildQueue(); render();
+      if(ST.sound) beep(e.on?760:420,.05,.04);
+      vibrate(12);
+      break;
+    }
     case 'q-add': {
       const k=el.dataset.k;
-      if(!SEG[k]||ST.queue.length>=MAX_QUEUE) break;
-      ST.queue.push(k); saveSettings(); rebuildQueue(); render();
+      if(!SEG[k]||ST.list.length>=MAX_QUEUE) break;
+      let at=0; ST.list.forEach((e,i)=>{ if(e.on) at=i+1; });
+      ST.list.splice(at,0,{k,on:true});
+      saveSettings(); rebuildQueue(); render();
       if(ST.sound) beep(700,.05,.04);
-      document.getElementById('q-'+(ST.queue.length-1))?.scrollIntoView({block:'nearest'});
+      document.getElementById('q-'+at)?.scrollIntoView({block:'nearest'});
       break;
     }
     case 'q-del': {
       const i=Number(el.dataset.i);
-      if(!Number.isInteger(i)||i<0||i>=ST.queue.length||ST.queue.length<=1) break;
-      ST.queue.splice(i,1); saveSettings(); rebuildQueue(); render(); break;
+      if(!Number.isInteger(i)||i<0||i>=ST.list.length||ST.list.length<=1) break;
+      ST.list.splice(i,1); saveSettings(); rebuildQueue(); render(); break;
     }
     case 'q-move': {
       const i=Number(el.dataset.i), j=i+Number(el.dataset.dir);
-      if(!Number.isInteger(i)||j<0||j>=ST.queue.length) break;
-      const a=ST.queue.slice(); a[i]=ST.queue[j]; a[j]=ST.queue[i]; ST.queue=a;
+      if(!Number.isInteger(i)||j<0||j>=ST.list.length) break;
+      const a=ST.list.slice(); a[i]=ST.list[j]; a[j]=ST.list[i]; ST.list=a;
       saveSettings(); rebuildQueue(); render(); break;
     }
     case 'pick': ST[el.dataset.f]=el.dataset.v; saveSettings(); render(); break;
@@ -1639,9 +1677,10 @@ function syncPlayers(){
 function rebuildQueue(){
   if(!S||S.status!=='playing'||!S.queue||S.solo||S.returnTo) return;
   const played=S.queue.slice(0,S.segIndex+1);
+  const next=listQueue();
   let p=0;
-  while(p<played.length&&p<ST.queue.length&&ST.queue[p]===played[p]) p++;
-  S.queue=played.concat(ST.queue.slice(p));
+  while(p<played.length&&p<next.length&&next[p]===played[p]) p++;
+  S.queue=played.concat(next.slice(p));
   saveMatch();
 }
 /* =============================== BOOT ==================================== */

@@ -1,5 +1,5 @@
-const CACHE = 'masao-v20';
-// v20: مزاد is bid, clock, then the judge names the team that takes the point; auction questions come from the bank table.
+const CACHE = 'masao-v21';
+// v21: one فقرات list, مزاد and دونت ماتش start out of the match and one tap puts them in.
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
