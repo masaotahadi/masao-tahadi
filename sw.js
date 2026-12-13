@@ -1,5 +1,5 @@
-const CACHE = 'masao-v19';
-// v19: مزاد segment + match defaults to five فقرات with add-as-many-as-you-want.
+const CACHE = 'masao-v20';
+// v20: مزاد is bid, clock, then the judge names the team that takes the point; auction questions come from the bank table.
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

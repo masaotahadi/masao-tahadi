@@ -337,7 +337,7 @@ const SEG = {
   dontmatch:{key:'dontmatch',name:'دونت ماتش',rounds:5,defTimer:0,untimed:true,defPoints:3,acc:'#F472B6',
     short:'إجابتك تبقى لوحدها',rules:'كل لاعب يقول إجابته برّه التطبيق. الحكم يحسب نقط الجولة براحتُه ويسجّل مجموع كل فريق هنا.'},
   auction:{key:'auction',name:'مزاد',rounds:5,defTimer:60,defPoints:1,acc:'#38BDF8',
-    short:'زايد على الرقم وخده',rules:'سؤال إجابته رقم كبير. الفريقين بيتزايدوا: كل واحد يقول رقم أعلى من التاني، والحكم يوقف المزاد لما يرسى على فريق. الفريق اللي رسى عليه المزاد لازم يجيب العدد اللي قاله في الوقت اللي يحدده الحكم. جابهم = نقطة، معملهاش = النقطة للفريق التاني.'}
+    short:'زايد على الرقم وخده',rules:'سؤال إجابته عدد كبير. الفريقين بيتزايدوا: كل واحد يقول رقم أعلى من التاني، والحكم يوقف المزاد ويحدد الوقت. الفريق اللي المزاد وقف عليه لازم يجيب العدد اللي قاله قبل ما الوقت يخلص. الحكم هو اللي بيقول النقطة راحت لمين.'}
 };
 
 const ICONS={
@@ -1258,25 +1258,16 @@ function auctionBidView(d,it,cfg){
     '<div class="ptgrid">'+S.teams.map(t=>
       '<button class="btn pt '+(d.leader===t.id?'sel':'')+'" data-act="au-bid" data-t="'+t.id+'" style="--c:'+t.color+'">'+esc(t.name)+
       '<span class="tiny">زايد بـ '+d.bid+'</span></button>').join('')+'</div>'+
-    (lead?'<button class="btn gold" data-act="au-settle">رسى على '+esc(lead.name)+' بـ '+d.leaderAt+' · ابدأ</button>'
-         :'<button class="btn ghost sm" data-act="au-void">محدش زايد — عدّي الجولة</button>')+
+    '<button class="btn gold" data-act="au-settle">خلص المزاد · ابدأ الوقت</button>'+
     swapBar()+
   '</div>';
 }
 function auctionAnswerView(d,it,cfg){
-  const lead=team(d.leader), target=d.leaderAt||0, ans=(it.answers||[]);
-  const marks=d.marks||{}, count=auctionCount(d), got=count>=target;
-  const others=S.teams.filter(t=>t.id!==d.leader);
-  const verdict=others.length===1
-    ? '<div class="row"><button class="btn'+(got?' gold':'')+'" data-act="au-win">جابهم ✓</button>'+
-      '<button class="btn danger" data-act="au-lose">معملهاش ✗</button></div>'
-    : '<button class="btn'+(got?' gold':'')+'" data-act="au-win">جابهم ✓</button>'+
-      '<div class="tiny muted" style="text-align:center">معملهاش — النقطة لمين؟</div>'+
-      '<div class="ptgrid">'+others.map(t=>'<button class="btn pt" data-act="au-give" data-t="'+t.id+'" style="--c:'+t.color+'">'+esc(t.name)+'</button>').join('')+'</div>';
+  const ans=(it.answers||[]), marks=d.marks||{}, count=auctionCount(d);
   return '<div class="play">'+topbar()+
-    '<div class="turnbar" style="--c:'+lead.color+'"><span class="dot"></span>'+esc(lead.name)+' لازم يجيب '+target+' إجابات</div>'+
-    '<div class="card tight" style="--acc:'+cfg.acc+'"><div class="q" style="font-size:clamp(16px,4.6vw,20px);line-height:1.5">'+esc(it.q)+'</div></div>'+
-    '<div class="counter '+(got?'ok':'')+'" aria-live="polite"><span class="num">'+count+'</span><span class="of">/ '+target+'</span></div>'+
+    '<div class="card tight" style="--acc:'+cfg.acc+'"><div class="q" style="font-size:clamp(16px,4.6vw,20px);line-height:1.5">'+esc(it.q)+'</div>'+
+      (d.leaderAt?'<div class="tiny muted" style="margin-top:6px">آخر مزايدة كانت '+d.leaderAt+'</div>':'')+'</div>'+
+    '<div class="counter" aria-live="polite"><span class="num">'+count+'</span><span class="of">إجابة</span></div>'+
     '<div class="card tight"><div class="tiny muted" style="margin-bottom:6px">دوس على كل إجابة صح قالها الفريق</div>'+
       '<div class="chips ans-pick">'+ans.map((a,i)=>'<button class="chip tap '+(marks[i]?'good':'')+'" data-act="au-mark" data-i="'+i+'">'+esc(a)+'</button>').join('')+'</div>'+
       '<div class="row" style="margin-top:8px">'+
@@ -1284,7 +1275,8 @@ function auctionAnswerView(d,it,cfg){
         (d.extra?'<button class="btn sm ghost" data-act="au-extra" data-d="-1">− واحدة ('+d.extra+')</button>':'')+
       '</div></div>'+
     auctionTimerHTML()+
-    verdict+
+    '<div class="tiny muted" style="text-align:center">النقطة لمين؟</div>'+
+    '<div class="ptgrid">'+S.teams.map(t=>'<button class="btn pt" data-act="au-point" data-t="'+t.id+'" style="--c:'+t.color+'">'+esc(t.name)+'</button>').join('')+'</div>'+
   '</div>';
 }
 function auctionTimerHTML(){
@@ -1571,7 +1563,7 @@ document.addEventListener('click',function(e){
       d.bid=clamp(d.bid+Number(el.dataset.d),1,99); saveMatch(); render(); break;
     }
     case 'au-settle': {
-      if(!d||d.stage!=='bid'||!d.leader) break;
+      if(!d||d.stage!=='bid') break;
       d.stage='answer'; d.started=false; d.marks={}; d.extra=0;
       saveMatch(); render(); break;
     }
@@ -1600,18 +1592,12 @@ document.addEventListener('click',function(e){
       if(!d||d.stage!=='answer') break;
       d.extra=clamp((d.extra||0)+Number(el.dataset.d),0,99); saveMatch(); render(); break;
     }
-    case 'au-win': {
-      if(!d||d.stage!=='answer'||!d.leader) break;
-      const w=team(d.leader); tPause();
-      winPoint(w.id,'مزاد');
-      flash('نقطة لـ '+w.name,(d.leaderAt||0)+' إجابات',w.color,1100,nextRound); break;
-    }
-    case 'au-lose': case 'au-give': {
+    case 'au-point': {
       if(!d||d.stage!=='answer') break;
-      const target=act==='au-give'?S.teams.find(t=>t.id===el.dataset.t):S.teams.find(t=>t.id!==d.leader);
-      if(!target||target.id===d.leader) break;
-      tPause(); winPoint(target.id,'مزاد');
-      flash('النقطة لـ '+target.name,'المزاد معملهاش',target.color,1100,nextRound); break;
+      const w=S.teams.find(t=>t.id===el.dataset.t);
+      if(!w) break;
+      tPause(); winPoint(w.id,'مزاد');
+      flash('نقطة لـ '+w.name,auctionCount(d)+' إجابة',w.color,1100,nextRound); break;
     }
     case 'au-next': nextRound(); break;
   }
