@@ -1,5 +1,5 @@
-const CACHE = 'masao-v24';
-// v24: swap-out retirement also skips a retired question already sitting in the local queue.
+const CACHE = 'masao-v25';
+// v25: a question drops after 5 swap-outs (client constant + public.swap_limit() on the server).
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

@@ -454,7 +454,8 @@ const LS_BANK_SYNC='fq.bank.sync.v1';
 const ID_RE=/^[^\x00-\x1F\x7F]{1,120}$/;
 const BATCH_N=10, CACHE_CAP=350;
 // سؤال بيتشال من البنك لما الحكم يغيّره SWAP_LIMIT مرة (رقم واحد، غيّره هنا وبس)
-const SWAP_LIMIT=10;
+// ونفس الرقم على السيرفر في public.swap_limit() — لو غيّرت واحد غيّر التاني
+const SWAP_LIMIT=5;
 const USAGE={loaded:false,pending:[],shared:Object.create(null),flight:null,swaps:Object.create(null),swapPending:[]};
 const QB={queue:Object.create(null),busy:Object.create(null),cache:Object.create(null)};
 function usageLoad(){
